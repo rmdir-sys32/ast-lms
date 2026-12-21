@@ -30,10 +30,10 @@ export function CourseRemovalButton({ courseId, courseTitle, instructor = false 
       <HugeiconsIcon icon={instructor ? Delete02Icon : Logout01Icon} aria-hidden="true" />{action}
     </Button>
       <AlertDialogContent isOpen={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
-        <AlertDialogTitle>{action} permanently?</AlertDialogTitle>
+        <AlertDialogTitle>{instructor ? "Delete course permanently?" : "Leave course?"}</AlertDialogTitle>
         <AlertDialogDescription>{instructor
           ? `Deleting “${courseTitle}” permanently removes its materials, quizzes, enrollments, attempts, and answers for everyone. This cannot be undone.`
-          : `Leaving “${courseTitle}” permanently removes your access to its materials, quizzes, and attempts. Your past results remain stored, but you cannot rejoin with the joining key.`}</AlertDialogDescription>
+          : `Leaving “${courseTitle}” removes your access to its materials and quizzes until you rejoin. Your quiz history is preserved. You can rejoin using the valid joining key from your instructor.`}</AlertDialogDescription>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         <AlertDialogFooter>
           <Button variant="outline" autoFocus isDisabled={busy} onPress={() => setOpen(false)}>Cancel</Button>

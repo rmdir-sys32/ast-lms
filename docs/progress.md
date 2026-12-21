@@ -149,3 +149,5 @@ BE: [done] Added permanent student departure and instructor-owned course deletio
 BE: [done] Updated Backend Theory.md with permanent departure, course deletion, storage failure behavior, and verification limits.
 BE: [done] Added Mermaid diagrams covering request authorization, course enrollment and departure, document storage, quiz attempts, AI generation, and course deletion.
 FE: [done] Wired instructor course deletion and permanent student leave to DELETE endpoints with Shadcn alert dialogs, explicit irreversible consequences, Cancel focus, pending lock, and inline failure; TypeScript and targeted lint pass. Live destructive actions were not executed.
+BE: [done] Students can rejoin a published course with the same valid passkey. The API reactivates the existing enrollment and preserves quiz history. Updated Backend Theory and its diagram.
+FE: [verified] Confirmed enrollment now clears left_at for a returning student after valid passkey checks; updated Leave warning to explain rejoining and preserved quiz history. Existing enrollment request already matches the API. TypeScript and targeted ESLint pass; live enrollment was not mutated.
