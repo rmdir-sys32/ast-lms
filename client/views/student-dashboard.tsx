@@ -211,15 +211,33 @@ export function StudentDashboard({
           ) : (
             <div className="divide-y divide-[#d8e1f0] rounded-[15px] border border-[#d8e1f0] bg-white">
               {availableCourses.map((course) => (
-                <article key={course.id} className="flex flex-wrap items-start justify-between gap-5 p-5 sm:p-6">
+                <article key={course.id} className="grid gap-5 p-5 sm:p-6 sm:grid-cols-[minmax(0,1fr)_minmax(14rem,18rem)] sm:items-end">
                   <div className="min-w-0 flex-1">
                     <h3 className="font-semibold">{course.title}</h3>
                     {course.description && <p className="mt-2 max-w-3xl text-sm leading-6 text-[#505b70]">{course.description}</p>}
                   </div>
-                  <Button className="bg-[#1a5bfa] text-white hover:bg-[#1549ce]" isDisabled={learning.busyKey === `enroll:${course.id}`} onPress={() => void learning.handleEnroll(course)}>
-                    <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
-                    {learning.busyKey === `enroll:${course.id}` ? "Enrolling…" : "Enroll"}
-                  </Button>
+                  <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); void learning.handleEnroll(course); }}>
+                    <label htmlFor={`joining-key-${course.id}`} className="text-sm font-medium">Joining key</label>
+                    <div className="flex flex-wrap gap-2">
+                      <input
+                        id={`joining-key-${course.id}`}
+                        type="text"
+                        autoComplete="off"
+                        maxLength={32}
+                        required
+                        aria-describedby={learning.enrollmentErrors[course.id] ? `joining-key-error-${course.id}` : undefined}
+                        value={learning.joiningKeys[course.id] ?? ""}
+                        onChange={(event) => learning.setJoiningKey(course.id, event.target.value)}
+                        placeholder="Enter the key from your instructor"
+                        className="h-9 min-w-0 flex-1 rounded-md border border-[#d8e1f0] bg-white px-3 text-sm outline-none placeholder:text-[#737e92] focus-visible:ring-2 focus-visible:ring-[#1a5bfa]"
+                      />
+                      <Button type="submit" className="bg-[#1a5bfa] text-white hover:bg-[#1549ce]" isDisabled={learning.busyKey === `enroll:${course.id}`}>
+                        <HugeiconsIcon icon={Add01Icon} aria-hidden="true" />
+                        {learning.busyKey === `enroll:${course.id}` ? "Enrolling…" : "Enroll"}
+                      </Button>
+                    </div>
+                    {learning.enrollmentErrors[course.id] && <p id={`joining-key-error-${course.id}`} role="alert" className="text-sm leading-5 text-[#8b2525]">{learning.enrollmentErrors[course.id]}</p>}
+                  </form>
                 </article>
               ))}
             </div>

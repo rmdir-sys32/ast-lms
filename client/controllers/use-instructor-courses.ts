@@ -6,17 +6,17 @@ import {
   listInstructorCourses,
   publishCourse,
   updateCourse,
-  type Course,
+  type InstructorCourse,
 } from "@/models/course-client";
 
 export function useInstructorCourses() {
-  const [courses, setCourses] = useState<Course[]>([]);
+  const [courses, setCourses] = useState<InstructorCourse[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
-  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [editingCourse, setEditingCourse] = useState<InstructorCourse | null>(null);
   const [materialsCourseId, setMaterialsCourseId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -39,7 +39,7 @@ export function useInstructorCourses() {
     };
   }, []);
 
-  function beginEdit(course: Course) {
+  function beginEdit(course: InstructorCourse) {
     setEditingCourse(course);
     setActionError("");
     setMessage("");

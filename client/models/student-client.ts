@@ -47,8 +47,11 @@ export function listCourseProgress() {
   return request<CourseProgress[]>("/api/student/progress");
 }
 
-export function enrollInCourse(courseId: string) {
-  return request(`/api/courses/${courseId}/enroll`, { method: "POST" });
+export function enrollInCourse(courseId: string, passkey: string) {
+  return request(`/api/courses/${courseId}/enroll`, {
+    method: "POST",
+    body: JSON.stringify({ passkey }),
+  });
 }
 
 export function listCourseQuizzes(courseId: string) {

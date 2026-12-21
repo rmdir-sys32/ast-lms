@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useInstructorCourses } from "@/controllers/use-instructor-courses";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -10,10 +11,12 @@ import {
   Logout01Icon,
   Rocket01Icon,
   Cancel01Icon,
+  Share01Icon,
 } from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CourseMaterialsPanel } from "@/views/course-materials-panel";
+import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Table,
   TableBody,
@@ -30,6 +33,7 @@ export function InstructorDashboard({
   displayName: string;
   onSignOut: () => void;
 }) {
+  const [copiedCourseId, setCopiedCourseId] = useState<string | null>(null);
   const {
     courses,
     loading,
@@ -45,6 +49,16 @@ export function InstructorDashboard({
     handleSaveCourse,
     handlePublish,
   } = useInstructorCourses();
+
+  async function handleShare(courseId: string, passkey: string) {
+    try {
+      await navigator.clipboard.writeText(passkey);
+      setCopiedCourseId(courseId);
+      window.setTimeout(() => setCopiedCourseId((current) => current === courseId ? null : current), 2000);
+    } catch {
+      setCopiedCourseId(null);
+    }
+  }
 
   return (
     <main className="min-h-svh bg-[#f4f7ff] text-[#17223a]">
@@ -152,6 +166,25 @@ export function InstructorDashboard({
                           >
                             <HugeiconsIcon icon={FolderOpenIcon} aria-hidden="true" />
                           </Button>
+                          <TooltipTrigger delay={0}>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              isDisabled={saving}
+                              aria-label={`Share joining key for ${course.title}`}
+                              onPress={() => void handleShare(course.id, course.passkey)}
+                            >
+                              <HugeiconsIcon icon={Share01Icon} aria-hidden="true" />
+                              Share
+                            </Button>
+                            <Tooltip className="max-w-[280px] rounded-md bg-[#17223a] px-3 py-2 text-white shadow-lg">
+                              <span className="grid gap-1">
+                                <span className="text-xs text-white/75">Joining key</span>
+                                <code className="select-all font-mono text-sm font-semibold tracking-wide">{course.passkey}</code>
+                                <span className="text-xs text-white/75">{copiedCourseId === course.id ? "Copied to clipboard" : "Focus or hover to view · Click to copy"}</span>
+                              </span>
+                            </Tooltip>
+                          </TooltipTrigger>
                           {course.status === "draft" && (
                             <Button
                               size="sm"

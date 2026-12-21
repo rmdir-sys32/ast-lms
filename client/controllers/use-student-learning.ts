@@ -21,6 +21,8 @@ import {
 export function useStudentLearning() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [progress, setProgress] = useState<CourseProgress[]>([]);
+  const [joiningKeys, setJoiningKeys] = useState<Record<string, string>>({});
+  const [enrollmentErrors, setEnrollmentErrors] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -64,16 +66,32 @@ export function useStudentLearning() {
     };
   }, [refresh]);
 
+  function setJoiningKey(courseId: string, value: string) {
+    setJoiningKeys((current) => ({ ...current, [courseId]: value }));
+    setEnrollmentErrors((current) => ({ ...current, [courseId]: "" }));
+  }
+
   async function handleEnroll(course: Course) {
+    const passkey = joiningKeys[course.id]?.trim();
+    if (!passkey) {
+      setEnrollmentErrors((current) => ({ ...current, [course.id]: "Enter the joining key shared by your instructor." }));
+      return;
+    }
+    setError("");
+    setEnrollmentErrors((current) => ({ ...current, [course.id]: "" }));
     setBusyKey(`enroll:${course.id}`);
     setError("");
     setMessage("");
     try {
-      await enrollInCourse(course.id);
+      await enrollInCourse(course.id, passkey);
       await refresh();
+      setJoiningKey(course.id, "");
       setMessage(`Enrolled in ${course.title}.`);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not enroll in this course.");
+      setEnrollmentErrors((current) => ({
+        ...current,
+        [course.id]: cause instanceof Error ? cause.message : "Could not enroll in this course.",
+      }));
     } finally {
       setBusyKey("");
     }
@@ -197,6 +215,8 @@ export function useStudentLearning() {
   return {
     courses,
     progress,
+    joiningKeys,
+    enrollmentErrors,
     loading,
     error,
     message,
@@ -209,6 +229,7 @@ export function useStudentLearning() {
     answers,
     result,
     handleEnroll,
+    setJoiningKey,
     toggleMaterials,
     toggleQuizzes,
     handleStartQuiz,

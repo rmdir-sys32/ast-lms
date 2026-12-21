@@ -9,6 +9,8 @@ export type Course = {
   created_at: string;
 };
 
+export type InstructorCourse = Course & { passkey: string };
+
 export type Material = {
   id: string;
   course_id: string;
@@ -44,22 +46,22 @@ export async function request<T>(path: string, init: RequestInit = {}) {
 }
 
 export function listInstructorCourses() {
-  return request<Course[]>("/api/courses/instructor");
+  return request<InstructorCourse[]>("/api/courses/instructor");
 }
 
 export function createCourse(title: string, description: string) {
-  return request<Course>("/api/courses", {
+  return request<InstructorCourse>("/api/courses", {
     method: "POST",
     body: JSON.stringify({ title, description }),
   });
 }
 
 export function publishCourse(courseId: string) {
-  return request<Course>(`/api/courses/${courseId}/publish`, { method: "PATCH" });
+  return request<InstructorCourse>(`/api/courses/${courseId}/publish`, { method: "PATCH" });
 }
 
 export function updateCourse(courseId: string, title: string, description: string) {
-  return request<Course>(`/api/courses/${courseId}`, {
+  return request<InstructorCourse>(`/api/courses/${courseId}`, {
     method: "PATCH",
     body: JSON.stringify({ title, description }),
   });
