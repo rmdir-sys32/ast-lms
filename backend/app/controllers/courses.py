@@ -10,6 +10,14 @@ from app.models import Course, Enrollment, Role, PublishState
 router = APIRouter(prefix="/api/courses", tags=["courses"])
 
 
+@router.get("/instructor")
+def instructor_courses(
+    user: Principal = Depends(require_role(Role.instructor)),
+    session: Session = Depends(get_session),
+):
+    return session.exec(select(Course).where(Course.owner_id == user.id)).all()
+
+
 @router.get("")
 def catalog(user: Principal = Depends(current_user), session: Session = Depends(get_session)):
     return session.exec(select(Course).where(Course.status == PublishState.published)).all()

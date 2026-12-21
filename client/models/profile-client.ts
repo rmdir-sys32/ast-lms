@@ -1,7 +1,19 @@
 import type { ApplicationProfile } from "@/models/auth";
 import { createClient } from "@/utils/supabase/client";
 
-export async function getApplicationProfile(): Promise<ApplicationProfile> {
+let profileRequest: Promise<ApplicationProfile> | null = null;
+
+export function getApplicationProfile(): Promise<ApplicationProfile> {
+  if (!profileRequest) {
+    profileRequest = loadApplicationProfile().finally(() => {
+      profileRequest = null;
+    });
+  }
+
+  return profileRequest;
+}
+
+async function loadApplicationProfile(): Promise<ApplicationProfile> {
   const { data, error } = await createClient().auth.getSession();
   if (error) throw error;
   if (!data.session) throw new Error("Your session has expired. Sign in again.");

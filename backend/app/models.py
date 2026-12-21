@@ -2,7 +2,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 from uuid import UUID, uuid4
 
-from sqlalchemy import Column, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy import Column, DateTime, Enum as SAEnum, ForeignKey, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlmodel import Field, SQLModel
 
@@ -33,12 +33,21 @@ class AttemptState(StrEnum):
     expired = "expired"
 
 
+def postgres_enum(enum_type: type[StrEnum], name: str) -> SAEnum:
+    """Bind SQLModel values to the PostgreSQL enums already used by Supabase."""
+    return SAEnum(
+        enum_type,
+        name=name,
+        values_callable=lambda members: [member.value for member in members],
+    )
+
+
 class UserProfile(SQLModel, table=True):
     __tablename__ = "user_profiles"
 
     # Supabase owns auth.users outside SQLModel metadata; the SQL migration keeps the DB FK.
     id: UUID = Field(sa_column=Column(PGUUID(as_uuid=True), primary_key=True))
-    role: Role = Field(sa_type=String)
+    role: Role = Field(sa_type=postgres_enum(Role, "role"))
     display_name: str
     created_at: datetime = Field(default_factory=utc_now)
 
@@ -48,7 +57,10 @@ class Course(SQLModel, table=True):
     owner_id: UUID = Field(foreign_key="user_profiles.id", index=True)
     title: str
     description: str = ""
-    status: PublishState = Field(default=PublishState.draft, sa_type=String)
+    status: PublishState = Field(
+        default=PublishState.draft,
+        sa_type=postgres_enum(PublishState, "publishstate"),
+    )
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -57,7 +69,10 @@ class Material(SQLModel, table=True):
     course_id: UUID = Field(foreign_key="course.id", index=True)
     original_filename: str
     storage_key: str = Field(unique=True, index=True)
-    extraction_status: ExtractionState = Field(default=ExtractionState.pending, sa_type=String)
+    extraction_status: ExtractionState = Field(
+        default=ExtractionState.pending,
+        sa_type=postgres_enum(ExtractionState, "extractionstate"),
+    )
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -83,7 +98,10 @@ class Quiz(SQLModel, table=True):
     course_id: UUID = Field(foreign_key="course.id", index=True)
     title: str
     duration_seconds: int = Field(gt=0)
-    status: PublishState = Field(default=PublishState.draft, sa_type=String)
+    status: PublishState = Field(
+        default=PublishState.draft,
+        sa_type=postgres_enum(PublishState, "publishstate"),
+    )
     created_at: datetime = Field(default_factory=utc_now)
 
 
@@ -107,7 +125,10 @@ class Attempt(SQLModel, table=True):
     expires_at: datetime
     question_order: list[str] = Field(sa_column=Column(JSONB, nullable=False))
     option_order: dict[str, list[str]] = Field(sa_column=Column(JSONB, nullable=False))
-    status: AttemptState = Field(default=AttemptState.in_progress, sa_type=String)
+    status: AttemptState = Field(
+        default=AttemptState.in_progress,
+        sa_type=postgres_enum(AttemptState, "attemptstate"),
+    )
     score: int | None = None
     total_questions: int | None = None
     __table_args__ = (UniqueConstraint("student_id", "quiz_id"),)
