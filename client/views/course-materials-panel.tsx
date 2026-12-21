@@ -9,25 +9,30 @@ import {
   Edit02Icon,
   FloppyDiskIcon,
   Upload01Icon,
+  Add01Icon,
+  Rocket01Icon,
 } from "@hugeicons/core-free-icons";
 import type { Course } from "@/models/course-client";
 import { IconAction as Button } from "@/components/icon-action";
 import { Input } from "@/components/ui/input";
-import { GeneratedQuizPreview } from "@/views/generated-quiz-preview";
+import { Dialog, DialogTitle } from "@/components/ui/dialog";
 import type { QuizDifficulty } from "@/models/quiz-generation-client";
 
 export function CourseMaterialsPanel({
   course,
   onClose,
+  onQuizGenerated,
 }: {
   course: Course;
-  onClose: () => void;
+  onClose?: () => void;
+  onQuizGenerated?: () => void;
 }) {
   const {
     generateOnUpload, setGenerateOnUpload,
     questionCount, setQuestionCount,
     difficulty, setDifficulty,
-    generatedQuizzes,
+    uploadOpen, setUploadOpen,
+    generationMaterial, openUpload, openGeneration,
     materials,
     loading,
     busy,
@@ -43,7 +48,7 @@ export function CourseMaterialsPanel({
     handleRename,
     handleDelete,
     handleDownload,
-  } = useCourseMaterials(course.id);
+  } = useCourseMaterials(course.id, onQuizGenerated);
 
   return (
     <section
@@ -54,14 +59,20 @@ export function CourseMaterialsPanel({
         <h3 id="materials-heading" className="text-lg font-semibold">
           Course materials
         </h3>
-        <Button variant="outline" onPress={onClose}>
+        <div className="flex gap-2">
+        <Button variant="outline" aria-label="Add material" onPress={openUpload}><HugeiconsIcon icon={Add01Icon} />Add material</Button>
+        {onClose && <Button variant="outline" onPress={onClose}>
           <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
           Close materials
-        </Button>
+        </Button>}
+        </div>
       </div>
 
+      <Dialog isOpen={uploadOpen} onOpenChange={(open) => { if (!busy) setUploadOpen(open); }} isDismissable={!busy} isKeyboardDismissDisabled={busy} showCloseButton={false} className="max-h-[90svh] overflow-y-auto rounded-[15px] sm:max-w-xl">
+        <div className="flex items-center justify-between gap-4"><DialogTitle>{generationMaterial ? "Generate quiz" : "Add material"}</DialogTitle><Button variant="outline" isDisabled={busy} onPress={() => setUploadOpen(false)}><HugeiconsIcon icon={Cancel01Icon} />Close</Button></div>
+        {generationMaterial && <p className="break-all text-sm text-[#505b70]">{generationMaterial.original_filename}</p>}
       <form onSubmit={handleUpload} className="mt-5 grid gap-4 rounded-[15px] bg-[#f4f7ff] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-        <label htmlFor="material-file" className="grid gap-2 text-sm font-medium">
+        {!generationMaterial && <label htmlFor="material-file" className="grid gap-2 text-sm font-medium">
           Add a PDF or DOCX file
           <Input
             id="material-file"
@@ -72,22 +83,22 @@ export function CourseMaterialsPanel({
             disabled={busy}
             className="min-h-12 rounded-[15px] border-[#d8e1f0] bg-white file:mr-3 file:rounded-lg file:px-2"
           />
-          
-        </label>
+
+        </label>}
         <Button
           type="submit"
           isDisabled={busy}
-          aria-label={busy ? (generateOnUpload ? "Extracting text and generating quiz" : "Uploading material") : (generateOnUpload ? "Upload and generate quiz" : "Upload material")}
+          aria-label={busy ? (generateOnUpload ? "Generating quiz" : "Uploading material") : (generationMaterial ? "Generate quiz" : generateOnUpload ? "Upload and generate quiz" : "Upload material")}
           className="mt-7 h-12 w-12 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
         >
-          <HugeiconsIcon icon={Upload01Icon} aria-hidden="true" />
+          <HugeiconsIcon icon={generationMaterial ? Rocket01Icon : Upload01Icon} aria-hidden="true" />
           {busy ? "Working..." : "Upload material"}
         </Button>
         <div className="grid gap-3 sm:col-span-2">
-          <label className="flex items-center gap-2 text-sm font-medium">
+          {!generationMaterial && <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={generateOnUpload} onChange={(event) => setGenerateOnUpload(event.target.checked)} disabled={busy} />
             Generate quiz from this upload
-          </label>
+          </label>}
           {generateOnUpload && (
             <div className="flex flex-wrap gap-4">
               <label className="grid gap-2 text-sm">Questions
@@ -102,13 +113,14 @@ export function CourseMaterialsPanel({
           )}
         </div>
       </form>
-      {busy && <p role="status" className="mt-3 text-sm">{generateOnUpload ? "Uploading, extracting text, and generating questions…" : "Working…"}</p>}
-      <p className="mt-2 text-sm text-[#505b70]">PDF or DOCX ? Up to 15 MB</p>
+      {busy && <p role="status" className="mt-3 text-sm">{generationMaterial ? "Generating questions from extracted text…" : generateOnUpload ? "Uploading, extracting text, and generating questions…" : "Uploading material…"}</p>}
+      {!generationMaterial && <p className="mt-2 text-sm text-[#505b70]">PDF or DOCX / Up to 15 MB</p>}
 
       {error && <p role="alert" className="mt-4 rounded-[15px] border border-[#e8b4b4] bg-[#fff5f5] px-4 py-3 text-sm leading-6 text-[#8b2525]">{error}</p>}
+      </Dialog>
+      {!uploadOpen && error && <p role="alert" className="mt-4 text-sm text-red-800">{error}</p>}
       {message && <p role="status" className="mt-4 rounded-[15px] bg-[#e6f5ee] px-4 py-3 text-sm leading-6 text-[#17633d]">{message}</p>}
-      {generatedQuizzes.length > 0 && <p className="mt-4 text-sm text-[#505b70]">Generated previews are kept until you close this panel. Saving and publishing are not connected yet.</p>}
-      {generatedQuizzes.map((quiz) => <GeneratedQuizPreview key={quiz.localId} quiz={quiz} filename={quiz.filename} />)}
+
 
       <div className="mt-6">
         <h4 className="font-semibold">Uploaded materials</h4>
@@ -158,6 +170,9 @@ export function CourseMaterialsPanel({
                 </div>
                 {renamingId !== material.id && (
                   <div className="flex flex-wrap gap-2">
+                    <Button size="sm" variant="outline" aria-label="Generate quiz" isDisabled={busy || material.extraction_status !== "ready"} onPress={() => openGeneration(material)}>
+                      <HugeiconsIcon icon={Rocket01Icon} aria-hidden="true" />
+                    </Button>
                     <Button size="sm" variant="outline" isDisabled={busy} onPress={() => void handleDownload(material)}>
                       <HugeiconsIcon icon={Download01Icon} aria-hidden="true" />
                       Download

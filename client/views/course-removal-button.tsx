@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { IconAction } from "@/components/icon-action";
 import { AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from "@/components/ui/alert-dialog";
 
-export function CourseRemovalButton({ courseId, courseTitle, instructor = false }: { courseId: string; courseTitle: string; instructor?: boolean }) {
+export function CourseRemovalButton({ courseId, courseTitle, instructor = false, returnTo }: { courseId: string; courseTitle: string; instructor?: boolean; returnTo?: string }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -19,7 +19,8 @@ export function CourseRemovalButton({ courseId, courseTitle, instructor = false 
     setError("");
     try {
       await request(`/api/courses/${courseId}${instructor ? "" : "/enrollment"}`, { method: "DELETE" });
-      window.location.reload();
+      if (returnTo) window.location.assign(returnTo);
+      else window.location.reload();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not complete this action. Try again.");
       setBusy(false);

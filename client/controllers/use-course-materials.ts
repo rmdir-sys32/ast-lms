@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { generateQuizFromUpload, type GeneratedQuiz, type QuizDifficulty } from "@/models/quiz-generation-client";
+import { generateQuizFromUpload, generateQuizFromMaterial, type QuizDifficulty } from "@/models/quiz-generation-client";
 import {
   deleteMaterial as removeMaterial,
   downloadMaterial as fetchMaterial,
@@ -13,7 +13,7 @@ import {
 
 const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
 
-export function useCourseMaterials(courseId: string) {
+export function useCourseMaterials(courseId: string, onQuizGenerated?: () => void) {
   const [materials, setMaterials] = useState<Material[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -25,7 +25,16 @@ export function useCourseMaterials(courseId: string) {
   const [generateOnUpload, setGenerateOnUpload] = useState(false);
   const [questionCount, setQuestionCount] = useState(5);
   const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
-  const [generatedQuizzes, setGeneratedQuizzes] = useState<(GeneratedQuiz & { localId: string; filename: string })[]>([]);
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const [generationMaterial, setGenerationMaterial] = useState<Material | null>(null);
+
+  function openUpload() {
+    setGenerationMaterial(null); setGenerateOnUpload(false); setError(""); setMessage(""); setUploadOpen(true);
+  }
+
+  function openGeneration(material: Material) {
+    setGenerationMaterial(material); setGenerateOnUpload(true); setError(""); setMessage(""); setUploadOpen(true);
+  }
 
   useEffect(() => {
     let active = true;
@@ -49,16 +58,20 @@ export function useCourseMaterials(courseId: string) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const file = new FormData(formElement).get("file");
-    if (!(file instanceof File) || file.size === 0) {
+    if (!generationMaterial && (!(file instanceof File) || file.size === 0)) {
       setError("Choose a PDF or DOCX file to upload.");
       return;
     }
-    if (file.size > MAX_UPLOAD_BYTES) {
+    if (file instanceof File && file.size > MAX_UPLOAD_BYTES) {
       setError("The file exceeds the 15 MB upload limit.");
       return;
     }
-    if (!/\.(pdf|docx)$/i.test(file.name)) {
+    if (file instanceof File && !/\.(pdf|docx)$/i.test(file.name)) {
       setError("Choose a PDF or DOCX file.");
+      return;
+    }
+    if (generateOnUpload && (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > 20)) {
+      setError("Choose between 1 and 20 questions.");
       return;
     }
 
@@ -67,15 +80,22 @@ export function useCourseMaterials(courseId: string) {
     setMessage("");
     try {
       if (generateOnUpload) {
-        const quiz = await generateQuizFromUpload(courseId, file, questionCount, difficulty);
-        setGeneratedQuizzes((current) => [...current, { ...quiz, localId: crypto.randomUUID(), filename: file.name }]);
+        if (generationMaterial) {
+          await generateQuizFromMaterial(courseId, generationMaterial.id, questionCount, difficulty);
+        } else if (file instanceof File) {
+          await generateQuizFromUpload(courseId, file, questionCount, difficulty);
+        }
+        onQuizGenerated?.();
         formElement.reset();
-        setMessage("Quiz generated. Review below; this preview is not yet saved as a course quiz.");
+        setUploadOpen(false);
+        setMessage("New quiz draft saved. Open Quizzes to review it.");
         return;
       }
+      if (!(file instanceof File)) return;
       const material = await uploadMaterialRequest(courseId, file);
       setMaterials((current) => [...current, material]);
       formElement.reset();
+      setUploadOpen(false);
       setMessage(
         material.extraction_status === "ready"
           ? "File uploaded and text extracted."
@@ -174,7 +194,8 @@ export function useCourseMaterials(courseId: string) {
     generateOnUpload, setGenerateOnUpload,
     questionCount, setQuestionCount,
     difficulty, setDifficulty,
-    generatedQuizzes,
+    uploadOpen, setUploadOpen,
+    generationMaterial, openUpload, openGeneration,
     materials,
     loading,
     busy,

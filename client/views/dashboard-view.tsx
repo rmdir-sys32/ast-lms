@@ -7,8 +7,9 @@ import type { ApplicationProfile } from "@/models/auth";
 import { createClient } from "@/utils/supabase/client";
 import { InstructorDashboard } from "@/views/instructor-dashboard";
 import { StudentDashboard } from "@/views/student-dashboard";
+import { InstructorCourseView } from "@/views/instructor-course-view";
 
-export function DashboardView() {
+export function DashboardView({ courseId }: { courseId?: string }) {
   const [profile, setProfile] = useState<ApplicationProfile | null>(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
@@ -33,10 +34,11 @@ export function DashboardView() {
   if (loading) return <p role="status" className="text-sm text-muted-foreground">Loading your dashboard…</p>;
 
   if (profile?.role === "instructor") {
+    if (courseId) return <InstructorCourseView courseId={courseId} />;
     return <InstructorDashboard displayName={profile.display_name} onSignOut={handleSignOut} />;
   }
 
-  if (profile?.role === "student") return <StudentDashboard profile={profile} onSignOut={handleSignOut} />;
+  if (profile?.role === "student") return <StudentDashboard profile={profile} onSignOut={handleSignOut} courseId={courseId} />;
 
   return <main className="min-h-svh bg-muted px-6 py-10 md:px-10"><p role="alert">{error || "Could not load your LMS profile."}</p></main>;
 }

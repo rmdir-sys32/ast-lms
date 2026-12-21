@@ -18,7 +18,8 @@ import {
   type Quiz,
 } from "@/models/student-client";
 
-export function useStudentLearning() {
+export function useStudentLearning(courseId?: string, section: "materials" | "quizzes" = "materials") {
+  const [contentLoading, setContentLoading] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
   const [progress, setProgress] = useState<CourseProgress[]>([]);
   const [joiningKeys, setJoiningKeys] = useState<Record<string, string>>({});
@@ -66,6 +67,26 @@ export function useStudentLearning() {
     };
   }, [refresh]);
 
+  useEffect(() => {
+    if (!courseId || loading || !progress.some((item) => item.course_id === courseId)) return;
+    let active = true;
+    const timer = window.setTimeout(async () => {
+      setContentLoading(true); setError(""); setMaterialsCourseId(null); setQuizCourseId(null);
+      try {
+        if (section === "materials") {
+          const rows = await listMaterials(courseId);
+          if (active) { setMaterials((current) => ({ ...current, [courseId]: rows })); setMaterialsCourseId(courseId); }
+        } else {
+          const rows = await listCourseQuizzes(courseId);
+          if (active) { setQuizzes((current) => ({ ...current, [courseId]: rows })); setQuizCourseId(courseId); }
+        }
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : "Could not load course content.");
+      } finally { if (active) setContentLoading(false); }
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [courseId, section, loading, progress]);
+
   function setJoiningKey(courseId: string, value: string) {
     setJoiningKeys((current) => ({ ...current, [courseId]: value }));
     setEnrollmentErrors((current) => ({ ...current, [courseId]: "" }));
@@ -92,42 +113,6 @@ export function useStudentLearning() {
         ...current,
         [course.id]: cause instanceof Error ? cause.message : "Could not enroll in this course.",
       }));
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function toggleMaterials(courseId: string) {
-    if (materialsCourseId === courseId) {
-      setMaterialsCourseId(null);
-      return;
-    }
-    setBusyKey(`materials:${courseId}`);
-    setError("");
-    try {
-      const rows = await listMaterials(courseId);
-      setMaterials((current) => ({ ...current, [courseId]: rows }));
-      setMaterialsCourseId(courseId);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load course materials.");
-    } finally {
-      setBusyKey("");
-    }
-  }
-
-  async function toggleQuizzes(courseId: string) {
-    if (quizCourseId === courseId) {
-      setQuizCourseId(null);
-      return;
-    }
-    setBusyKey(`quizzes:${courseId}`);
-    setError("");
-    try {
-      const rows = await listCourseQuizzes(courseId);
-      setQuizzes((current) => ({ ...current, [courseId]: rows }));
-      setQuizCourseId(courseId);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Could not load course quizzes.");
     } finally {
       setBusyKey("");
     }
@@ -214,6 +199,7 @@ export function useStudentLearning() {
 
   return {
     courses,
+    contentLoading,
     progress,
     joiningKeys,
     enrollmentErrors,
@@ -230,8 +216,6 @@ export function useStudentLearning() {
     result,
     handleEnroll,
     setJoiningKey,
-    toggleMaterials,
-    toggleQuizzes,
     handleStartQuiz,
     selectAnswer,
     handleSubmitAttempt,

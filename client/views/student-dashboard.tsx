@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Add01Icon,
-  BookOpen01Icon,
+  MoreVerticalIcon,
   Cancel01Icon,
   CheckmarkCircle02Icon,
   Download01Icon,
@@ -19,36 +21,44 @@ import { CourseRemovalButton } from "@/views/course-removal-button";
 export function StudentDashboard({
   profile,
   onSignOut,
+  courseId,
 }: {
   profile: ApplicationProfile;
   onSignOut: () => void;
+  courseId?: string;
 }) {
-  const learning = useStudentLearning();
+  const quizzesTab = useSearchParams().get("tab") === "quizzes";
+  const learning = useStudentLearning(courseId, quizzesTab ? "quizzes" : "materials");
   const enrolled = useMemo(() => new Map(learning.progress.map((item) => [item.course_id, item])), [learning.progress]);
-  const enrolledCourses = learning.courses.filter((course) => enrolled.has(course.id));
+  const enrolledCourses = learning.courses.filter((course) => enrolled.has(course.id) && (!courseId || course.id === courseId));
   const availableCourses = learning.courses.filter((course) => !enrolled.has(course.id));
 
   useEffect(() => {
+    if (courseId && !quizzesTab) return;
     const targetId = learning.activeAttempt ? "active-quiz-attempt" : learning.result ? "quiz-result-heading" : null;
     if (!targetId) return;
     const target = document.getElementById(targetId);
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
     target?.focus({ preventScroll: true });
-  }, [learning.activeAttempt, learning.result]);
+  }, [learning.activeAttempt, learning.result, courseId, quizzesTab]);
 
   return (
     <main className="min-h-svh bg-[#f4f7ff] text-[#17223a]">
       <header className="bg-[#1a5bfa] text-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-5 px-5 py-8 sm:px-8 lg:py-10">
-          <div>
+          <div className="min-w-0 flex-1">
+            {courseId && <Link href="/dashboard" className="mb-3 block text-sm underline">Back to dashboard</Link>}
             <p className="text-sm font-medium text-white/80">AST LMS · Student</p>
-            <h1 className="mt-2 text-3xl font-medium tracking-[-0.025em] sm:text-4xl">Welcome, {profile.display_name}</h1>
-            
+            <h1 className="mt-2 break-words text-3xl font-medium tracking-[-0.025em] sm:text-4xl">{courseId ? enrolledCourses[0]?.title ?? "Course" : `Welcome, ${profile.display_name}`}</h1>
+            {courseId && enrolledCourses[0]?.description && <p className="mt-3 break-words text-white/85">{enrolledCourses[0].description}</p>}
           </div>
+          <div className="flex items-center gap-2">
+          {courseId && enrolledCourses[0] && <CourseRemovalButton courseId={courseId} courseTitle={enrolledCourses[0].title} returnTo="/dashboard" />}
           <Button variant="outline" className="border-white/50 bg-white text-[#123b9f] hover:bg-[#eff5ff]" onPress={onSignOut}>
             <HugeiconsIcon icon={Logout01Icon} aria-hidden="true" />
             Sign out
           </Button>
+          </div>
         </div>
       </header>
 
@@ -64,6 +74,12 @@ export function StudentDashboard({
           </p>
         )}
 
+        {courseId && <nav aria-label="Course sections" className="flex flex-wrap gap-2 border-b border-[#d8e1f0] pb-3">
+          <Link href={`/dashboard/courses/${courseId}`} aria-current={!quizzesTab ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a5bfa] ${!quizzesTab ? "bg-[#1a5bfa] text-white" : "bg-white"}`}>Materials</Link>
+          <Link href={`/dashboard/courses/${courseId}?tab=quizzes`} aria-current={quizzesTab ? "page" : undefined} className={`inline-flex min-h-11 items-center rounded-md px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1a5bfa] ${quizzesTab ? "bg-[#1a5bfa] text-white" : "bg-white"}`}>Quizzes</Link>
+        </nav>}
+
+        <div hidden={!!courseId && !quizzesTab} className={courseId && !quizzesTab ? "hidden" : "contents"}>
         {learning.result && (
           <section aria-labelledby="quiz-result-heading" className="scroll-mt-4 rounded-[15px] border border-[#d8e1f0] bg-white p-5 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-4">
@@ -71,7 +87,7 @@ export function StudentDashboard({
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-6 text-[#17633d]" aria-hidden="true" />
                 <div>
                   <h2 id="quiz-result-heading" tabIndex={-1} className="font-semibold">Quiz submitted</h2>
-                  
+
                 </div>
               </div>
               <p className="text-lg font-semibold tabular-nums">{learning.result.score} / {learning.result.total_questions}</p>
@@ -91,20 +107,22 @@ export function StudentDashboard({
           />
         )}
 
-        <section aria-labelledby="my-courses-heading">
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+        </div>
+
+        <section aria-labelledby={courseId ? undefined : "my-courses-heading"} aria-label={courseId ? (quizzesTab ? "Quizzes" : "Materials") : undefined}>
+          {!courseId && <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="my-courses-heading" className="text-xl font-semibold tracking-[-0.02em]">My courses</h2>
-              
+
             </div>
             <p className="rounded-full bg-[#bfdbfe] px-4 py-2 text-sm font-medium text-[#123b9f]">
               {learning.loading ? "Loading courses" : `${enrolledCourses.length} enrolled`}
             </p>
-          </div>
+          </div>}
           {learning.loading ? (
             <p role="status" className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">Loading your courses…</p>
           ) : enrolledCourses.length === 0 ? (
-            <p className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">No enrolled courses.</p>
+            <p className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">{courseId ? "Course not found or you are not enrolled." : "No enrolled courses."}</p>
           ) : (
             <div className="divide-y divide-[#d8e1f0] rounded-[15px] border border-[#d8e1f0] bg-white">
               {enrolledCourses.map((course) => {
@@ -116,9 +134,9 @@ export function StudentDashboard({
                 const quizzesOpen = learning.quizCourseId === course.id;
                 return (
                   <article key={course.id} className="p-5 sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-5">
+                    {!courseId && <div className="flex flex-wrap items-start justify-between gap-5">
                       <div className="min-w-0 flex-1">
-                        <h3 className="text-lg font-semibold">{course.title}</h3>
+                        <h3 className="text-lg font-semibold"><Link href={`/dashboard/courses/${course.id}`} className="text-[#123b9f] hover:underline">{course.title}</Link></h3>
                         {course.description && <p className="mt-2 max-w-3xl text-sm leading-6 text-[#505b70]">{course.description}</p>}
                         <div className="mt-4 max-w-md">
                           <div className="flex justify-between gap-4 text-xs text-[#505b70]">
@@ -132,21 +150,20 @@ export function StudentDashboard({
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap gap-2">
-                        <CourseRemovalButton courseId={course.id} courseTitle={course.title} />
-                        <Button variant="outline" aria-label="Course materials" aria-pressed={materialsOpen} isDisabled={learning.busyKey === `materials:${course.id}`} onPress={() => void learning.toggleMaterials(course.id)}>
-                          <HugeiconsIcon icon={BookOpen01Icon} aria-hidden="true" />
-                          {materialsOpen ? "Hide materials" : "Materials"}
-                        </Button>
-                        <Button variant="outline" aria-label="Quizzes" aria-pressed={quizzesOpen} isDisabled={learning.busyKey === `quizzes:${course.id}`} onPress={() => void learning.toggleQuizzes(course.id)}>
-                          <HugeiconsIcon icon={Rocket01Icon} aria-hidden="true" />
-                          {quizzesOpen ? "Hide quizzes" : "Quizzes"}
-                        </Button>
-                      </div>
-                    </div>
+                      {courseId ? (<div className="flex gap-2"><CourseRemovalButton courseId={course.id} courseTitle={course.title} returnTo="/dashboard" /></div>) : (
+                        <details className="relative shrink-0">
+                          <summary aria-label={`Course actions: ${course.title}`} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-md border border-[#d8e1f0] text-xl [&::-webkit-details-marker]:hidden"><HugeiconsIcon icon={MoreVerticalIcon} size={20} aria-hidden="true" /></summary>
+                          <div className="absolute right-0 z-10 mt-2 grid w-44 rounded-md border border-[#d8e1f0] bg-white p-1 text-sm shadow-lg">
+                            <Link href={`/dashboard/courses/${course.id}`} className="rounded px-3 py-2 hover:bg-[#f4f7ff]">Open course</Link>
+                            <Link href={`/dashboard/courses/${course.id}?tab=quizzes`} className="rounded px-3 py-2 hover:bg-[#f4f7ff]">Quizzes</Link>
+                          </div>
+                        </details>
+                      )}
+                    </div>}
 
-                    {materialsOpen && (
-                      <div className="mt-5 border-t border-[#d8e1f0] pt-4">
+                    {courseId && learning.contentLoading && <p role="status" className="mt-4 text-sm">Loading course content...</p>}
+                    {courseId && !quizzesTab && materialsOpen && (
+                      <div className="py-1">
                         <h4 className="font-semibold">Course materials</h4>
                         {(learning.materials[course.id] ?? []).length === 0 ? (
                           <p className="mt-2 text-sm text-[#505b70]">No materials yet.</p>
@@ -169,8 +186,8 @@ export function StudentDashboard({
                       </div>
                     )}
 
-                    {quizzesOpen && (
-                      <div className="mt-5 border-t border-[#d8e1f0] pt-4">
+                    {courseId && quizzesTab && quizzesOpen && (
+                      <div className="py-1">
                         <h4 className="font-semibold">Published quizzes</h4>
                         {(learning.quizzes[course.id] ?? []).length === 0 ? (
                           <p className="mt-2 text-sm text-[#505b70]">No published quizzes yet.</p>
@@ -199,10 +216,10 @@ export function StudentDashboard({
           )}
         </section>
 
-        <section aria-labelledby="course-catalog-heading">
+        <section aria-labelledby="course-catalog-heading" hidden={!!courseId}>
           <div className="mb-5">
             <h2 id="course-catalog-heading" className="text-xl font-semibold tracking-[-0.02em]">Course catalog</h2>
-            
+
           </div>
           {learning.loading ? (
             <p role="status" className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-7 text-sm text-[#505b70]">Loading the course catalog…</p>
@@ -312,11 +329,11 @@ function QuizAttempt({
   }
 
   return (
-    <section id="active-quiz-attempt" aria-labelledby="quiz-attempt-heading" className="scroll-mt-4 rounded-[15px] border border-[#d8e1f0] bg-white p-5 sm:p-6">
+    <section id="active-quiz-attempt" tabIndex={-1} aria-labelledby="quiz-attempt-heading" className="scroll-mt-4 rounded-[15px] border border-[#d8e1f0] bg-white p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d8e1f0] pb-4">
         <div>
           <h2 id="quiz-attempt-heading" tabIndex={-1} className="text-lg font-semibold">Quiz in progress</h2>
-          
+
         </div>
         <p className={`rounded-md px-3 py-2 font-mono text-sm font-semibold tabular-nums ${secondsLeft !== null && secondsLeft < 60 ? "bg-[#fff5f5] text-[#8b2525]" : "bg-[#e8efff] text-[#123b9f]"}`} aria-live="polite">{timerText}</p>
       </div>
