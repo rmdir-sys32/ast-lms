@@ -5,6 +5,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import { Delete02Icon, Logout01Icon } from "@hugeicons/core-free-icons";
 import { request } from "@/models/course-client";
 import { Button } from "@/components/ui/button";
+import { IconAction } from "@/components/icon-action";
 import { AlertDialogContent, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter } from "@/components/ui/alert-dialog";
 
 export function CourseRemovalButton({ courseId, courseTitle, instructor = false }: { courseId: string; courseTitle: string; instructor?: boolean }) {
@@ -26,9 +27,9 @@ export function CourseRemovalButton({ courseId, courseTitle, instructor = false 
   }
 
   return <>
-    <Button size="sm" variant="destructive" aria-label={`${action}: ${courseTitle}`} onPress={() => { setError(""); setOpen(true); }}>
+    <IconAction size="sm" variant="destructive" aria-label={`${action}: ${courseTitle}`} onPress={() => { setError(""); setOpen(true); }}>
       <HugeiconsIcon icon={instructor ? Delete02Icon : Logout01Icon} aria-hidden="true" />{action}
-    </Button>
+    </IconAction>
       <AlertDialogContent isOpen={open} onOpenChange={(value) => { if (!busy) setOpen(value); }}>
         <AlertDialogTitle>{instructor ? "Delete course permanently?" : "Leave course?"}</AlertDialogTitle>
         <AlertDialogDescription>{instructor

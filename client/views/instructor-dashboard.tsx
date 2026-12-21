@@ -14,7 +14,7 @@ import {
   Cancel01Icon,
   Share01Icon,
 } from "@hugeicons/core-free-icons";
-import { Button } from "@/components/ui/button";
+import { IconAction as Button } from "@/components/icon-action";
 import { Input } from "@/components/ui/input";
 import { CourseMaterialsPanel } from "@/views/course-materials-panel";
 import { Tooltip, TooltipTrigger } from "@/components/ui/tooltip";
@@ -177,7 +177,6 @@ export function InstructorDashboard({
                               onPress={() => void handleShare(course.id, course.passkey)}
                             >
                               <HugeiconsIcon icon={Share01Icon} aria-hidden="true" />
-                              Share
                             </Button>
                             <Tooltip className="max-w-[280px] rounded-md bg-[#17223a] px-3 py-2 text-white shadow-lg">
                               <span className="grid gap-1">
@@ -266,7 +265,7 @@ export function InstructorDashboard({
               <Button
                 type="submit"
                 isDisabled={saving}
-                className="h-12 min-h-12 flex-1 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
+                className="h-12 min-h-12 w-12 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
               >
                 <HugeiconsIcon icon={editingCourse ? FloppyDiskIcon : Add01Icon} aria-hidden="true" />
                 {saving ? "Saving..." : editingCourse ? "Save changes" : "Create draft course"}

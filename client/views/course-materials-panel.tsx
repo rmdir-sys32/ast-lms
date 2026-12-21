@@ -11,7 +11,7 @@ import {
   Upload01Icon,
 } from "@hugeicons/core-free-icons";
 import type { Course } from "@/models/course-client";
-import { Button } from "@/components/ui/button";
+import { IconAction as Button } from "@/components/icon-action";
 import { Input } from "@/components/ui/input";
 
 export function CourseMaterialsPanel({
@@ -54,7 +54,7 @@ export function CourseMaterialsPanel({
         </Button>
       </div>
 
-      <form onSubmit={handleUpload} className="mt-5 grid gap-4 rounded-[15px] bg-[#f4f7ff] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+      <form onSubmit={handleUpload} className="mt-5 grid gap-4 rounded-[15px] bg-[#f4f7ff] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <label htmlFor="material-file" className="grid gap-2 text-sm font-medium">
           Add a PDF or DOCX file
           <Input
@@ -65,17 +65,19 @@ export function CourseMaterialsPanel({
             required
             className="min-h-12 rounded-[15px] border-[#d8e1f0] bg-white file:mr-3 file:rounded-lg file:px-2"
           />
-          <span className="font-normal text-[#505b70]">Maximum size: 15 MB. Text extraction starts after upload.</span>
+          
         </label>
         <Button
           type="submit"
           isDisabled={busy}
-          className="min-h-12 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
+          aria-label={busy ? "Uploading material" : "Upload material"}
+          className="mt-7 h-12 w-12 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
         >
           <HugeiconsIcon icon={Upload01Icon} aria-hidden="true" />
           {busy ? "Working..." : "Upload material"}
         </Button>
       </form>
+      <p className="mt-2 text-sm text-[#505b70]">Maximum size: 15 MB. Text extraction starts after upload.</p>
 
       {error && <p role="alert" className="mt-4 rounded-[15px] border border-[#e8b4b4] bg-[#fff5f5] px-4 py-3 text-sm leading-6 text-[#8b2525]">{error}</p>}
       {message && <p role="status" className="mt-4 rounded-[15px] bg-[#e6f5ee] px-4 py-3 text-sm leading-6 text-[#17633d]">{message}</p>}
