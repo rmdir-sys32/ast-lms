@@ -27,7 +27,7 @@ Use DRY to consolidate repeated rules and KISS to keep solutions straightforward
 
 No test suite or coverage target is currently configured. Document manual verification and relevant lint/build results. Future tests should cover authorization, grading, expiry, and invalid inputs. Use `test_*.py` for backend tests and `*.test.ts(x)` for frontend tests once tooling is selected.
 
-Git history currently has no commits. Use descriptive imperative commit messages. PRs should explain behavior, verification, limitations, and linked issues when applicable; attach screenshots for UI changes.
+Use descriptive imperative commit subjects and include a commit body that summarizes the changes and relevant verification. Keep commits in the AST root repository. PRs should explain behavior, verification, limitations, and linked issues when applicable; attach screenshots for UI changes.
 
 ## Security and Configuration
 
