@@ -9,6 +9,7 @@ from app.controllers.courses import router as courses_router
 from app.controllers.materials import router as materials_router
 from app.controllers.quizzes import router as quizzes_router
 from app.controllers.attempts import router as attempts_router
+from app.routers.quiz import router as ai_quiz_router
 
 app = FastAPI(title="AST LMS API", version="0.1.0")
 app.add_middleware(AuthenticationMiddleware)
@@ -23,6 +24,7 @@ app.include_router(courses_router)
 app.include_router(materials_router)
 app.include_router(quizzes_router)
 app.include_router(attempts_router)
+app.include_router(ai_quiz_router)
 
 
 @app.on_event("startup")

@@ -1,14 +1,20 @@
 from datetime import datetime, timezone
 from enum import StrEnum
+import secrets
 from uuid import UUID, uuid4
 
-from sqlalchemy import Column, DateTime, Enum as SAEnum, ForeignKey, UniqueConstraint
+from sqlalchemy import Column, Computed, DateTime, Enum as SAEnum, ForeignKey, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
 from sqlmodel import Field, SQLModel
 
 
 def utc_now() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def new_course_passkey() -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    return "AST-" + "".join(secrets.choice(alphabet) for _ in range(10))
 
 
 class Role(StrEnum):
@@ -57,6 +63,12 @@ class Course(SQLModel, table=True):
     owner_id: UUID = Field(foreign_key="user_profiles.id", index=True)
     title: str
     description: str = ""
+    passkey: str = Field(default_factory=new_course_passkey, max_length=14)
+    passkey_hash: str = Field(sa_column=Column(
+        Text, Computed("encode(sha256(passkey::bytea), 'hex')", persisted=True),
+        nullable=False,
+    ))
+    __table_args__ = (UniqueConstraint("passkey", name="course_passkey_unique"),)
     status: PublishState = Field(
         default=PublishState.draft,
         sa_type=postgres_enum(PublishState, "publishstate"),
@@ -91,6 +103,7 @@ class Enrollment(SQLModel, table=True):
     student_id: UUID = Field(foreign_key="user_profiles.id", index=True)
     course_id: UUID = Field(foreign_key="course.id", index=True)
     created_at: datetime = Field(default_factory=utc_now)
+    left_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     __table_args__ = (UniqueConstraint("student_id", "course_id"),)
 
 

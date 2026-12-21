@@ -4,6 +4,7 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.concurrency import run_in_threadpool
 from supabase import Client, create_client
 from sqlmodel import Session
 
@@ -58,14 +59,18 @@ class AuthenticationMiddleware(BaseHTTPMiddleware):
         try:
             if engine is None:
                 return JSONResponse({"detail": "DATABASE_URL is not configured"}, status_code=503)
-            with Session(engine) as session:
-                request.state.principal = resolve_principal(token, session)
+            request.state.principal = await run_in_threadpool(resolve_request_principal, token)
         except HTTPException as exc:
             return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
         except Exception:
             return JSONResponse({"detail": "Authentication service unavailable"}, status_code=503)
 
         return await call_next(request)
+
+
+def resolve_request_principal(token: str) -> Principal:
+    with Session(engine) as session:
+        return resolve_principal(token, session)
 
 
 def current_user(request: Request) -> Principal:

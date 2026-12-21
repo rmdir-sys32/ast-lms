@@ -1,4 +1,0 @@
-- FE: [verified] Fixed the Shadcn React Aria table column collection; a browser-only course fixture rendered without runtime errors, with no page-width overflow at 390px, 1512px, 1728px, or 1440px. Chrome restored to 1440x900 desktop.
-- FE/BE: [verified] The running app now returns 200 with an empty array from GET /api/courses; no create or publish request was sent, so live course mutations remain unverified. Backend files were only read.
-- FE: [verified] Instructor dashboard now uses the instructor-owned courses route; the existing draft renders, table headers are accessible, create-to-draft and publish-success states passed with browser-mocked responses, and no database write was made.
-- FE: [verified] Expanded dashboard layout with responsive CSS only; desktop background and content now use the full available width without a right-side strip at 390px, 1440px, 1512px, 1728px, and 1875px viewport widths; desktop restored to 1440x900.

@@ -66,9 +66,14 @@ def attempt_view(attempt: Attempt, session: Session) -> AttemptSessionView:
 
 
 def owned_attempt(attempt_id: UUID, user: Principal, session: Session, lock: bool = False) -> Attempt:
-    statement = select(Attempt).where(Attempt.id == attempt_id, Attempt.student_id == user.id)
+    statement = select(Attempt).join(Quiz, Quiz.id == Attempt.quiz_id).join(
+        Enrollment, Enrollment.course_id == Quiz.course_id
+    ).where(
+        Attempt.id == attempt_id, Attempt.student_id == user.id,
+        Enrollment.student_id == user.id, Enrollment.left_at.is_(None),
+    )
     if lock:
-        statement = statement.with_for_update()
+        statement = statement.with_for_update(of=(Attempt, Enrollment))
     attempt = session.exec(statement).first()
     if attempt is None:
         raise HTTPException(404, "attempt not found")
@@ -94,6 +99,7 @@ def start_attempt(
         select(Enrollment.id).where(
             Enrollment.student_id == user.id,
             Enrollment.course_id == quiz.course_id,
+            Enrollment.left_at.is_(None),
         )
     ).first()
     if not enrolled:
@@ -207,7 +213,9 @@ def student_progress(
     user: Principal = Depends(require_role(Role.student)),
     session: Session = Depends(get_session),
 ):
-    enrollments = session.exec(select(Enrollment).where(Enrollment.student_id == user.id)).all()
+    enrollments = session.exec(select(Enrollment).where(
+        Enrollment.student_id == user.id, Enrollment.left_at.is_(None)
+    )).all()
     progress = []
     for enrollment in enrollments:
         course = session.get(Course, enrollment.course_id)

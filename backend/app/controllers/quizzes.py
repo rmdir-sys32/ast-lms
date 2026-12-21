@@ -24,8 +24,8 @@ from app.views.quiz import (
 router = APIRouter(tags=["quizzes"])
 
 
-def owned_quiz(quiz_id: UUID, user: Principal, session: Session) -> Quiz:
-    quiz = session.get(Quiz, quiz_id)
+def owned_quiz(quiz_id: UUID, user: Principal, session: Session, *, lock: bool = False) -> Quiz:
+    quiz = session.get(Quiz, quiz_id, with_for_update=lock)
     course = session.get(Course, quiz.course_id) if quiz else None
     if not quiz or not course or course.owner_id != user.id:
         raise HTTPException(404, "quiz not found")
@@ -90,7 +90,7 @@ def update_quiz(
     user: Principal = Depends(require_role(Role.instructor)),
     session: Session = Depends(get_session),
 ):
-    quiz = owned_quiz(quiz_id, user, session)
+    quiz = owned_quiz(quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         raise HTTPException(409, "Published quizzes are locked.")
     if not payload.model_fields_set:
@@ -115,7 +115,7 @@ def publish_quiz(
     user: Principal = Depends(require_role(Role.instructor)),
     session: Session = Depends(get_session),
 ):
-    quiz = owned_quiz(quiz_id, user, session)
+    quiz = owned_quiz(quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         return quiz
     course = session.get(Course, quiz.course_id)
@@ -151,7 +151,7 @@ def create_question(
     user: Principal = Depends(require_role(Role.instructor)),
     session: Session = Depends(get_session),
 ):
-    quiz = owned_quiz(quiz_id, user, session)
+    quiz = owned_quiz(quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         raise HTTPException(409, "Published quizzes are locked.")
     chunk = question_source(quiz, payload.source_chunk_id, session)
@@ -182,7 +182,7 @@ def update_question(
     question = session.get(Question, question_id)
     if not question:
         raise HTTPException(404, "question not found")
-    quiz = owned_quiz(question.quiz_id, user, session)
+    quiz = owned_quiz(question.quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         raise HTTPException(409, "Published quizzes are locked.")
     changes = payload.model_dump(exclude_unset=True)
@@ -223,7 +223,7 @@ def set_question_approval(
     question = session.get(Question, question_id)
     if not question:
         raise HTTPException(404, "question not found")
-    quiz = owned_quiz(question.quiz_id, user, session)
+    quiz = owned_quiz(question.quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         raise HTTPException(409, "Published quizzes are locked.")
     if payload.approved:
@@ -245,7 +245,7 @@ def delete_question(
     question = session.get(Question, question_id)
     if not question:
         raise HTTPException(404, "question not found")
-    quiz = owned_quiz(question.quiz_id, user, session)
+    quiz = owned_quiz(question.quiz_id, user, session, lock=True)
     if quiz.status == PublishState.published:
         raise HTTPException(409, "Published quizzes are locked.")
     session.delete(question)

@@ -5,11 +5,12 @@ from fastapi import HTTPException
 from app.models import Course, MaterialChunk, Question, PublishState
 
 
-def validate_source_excerpt(chunk: MaterialChunk, excerpt: str) -> None:
-    def normalize(value: str) -> str:
-        return re.sub(r"\s+", " ", value).strip().casefold()
+def normalize_evidence(value: str) -> str:
+    return re.sub(r"\s+", " ", value).strip().casefold()
 
-    if normalize(excerpt) not in normalize(chunk.text):
+
+def validate_source_excerpt(chunk: MaterialChunk, excerpt: str) -> None:
+    if normalize_evidence(excerpt) not in normalize_evidence(chunk.text):
         raise HTTPException(422, "Source excerpt must match the selected material chunk.")
 
 

@@ -13,5 +13,6 @@ def can_read_course(course: Course, user: Principal, session: Session) -> bool:
         select(Enrollment.id).where(
             Enrollment.course_id == course.id,
             Enrollment.student_id == user.id,
+            Enrollment.left_at.is_(None),
         )
     ).first() is not None

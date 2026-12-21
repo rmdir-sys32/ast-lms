@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+openai
+pydantic-settings
+pymupdf
+python-docx
+python-multipart

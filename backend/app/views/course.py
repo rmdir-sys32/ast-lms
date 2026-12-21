@@ -27,6 +27,25 @@ class CourseView(BaseModel):
     created_at: datetime
 
 
+class InstructorCourseView(CourseView):
+    passkey: str
+
+
+class EnrollmentRequest(BaseModel):
+    passkey: str = Field(min_length=14, max_length=14, pattern=r"^AST-[A-Z0-9]{10}$")
+
+
+class CourseMemberView(BaseModel):
+    student_id: UUID
+    display_name: str
+    enrolled_at: datetime
+
+
+class CourseMembersView(BaseModel):
+    count: int
+    members: list[CourseMemberView]
+
+
 class MaterialView(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

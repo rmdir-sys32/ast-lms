@@ -1,17 +1,21 @@
 from pathlib import PurePath
 from urllib.parse import quote
-from uuid import UUID, uuid4
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import Response
+from sqlalchemy import delete
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from app.auth import Principal, current_user, require_role
 from app.database import get_session
-from app.models import Course, Material, MaterialChunk, Question, Role, ExtractionState
+from app.models import Course, Material, MaterialChunk, Question, Role
 from app.services.course_access import can_read_course
-from app.services.material_documents import MAX_MATERIAL_BYTES, InvalidMaterial, extract_chunks, validate_upload
-from app.services.supabase_storage import delete_object, download_object, upload_object
+from app.services.course_materials import persist_course_material
+from app.services.material_documents import MAX_MATERIAL_BYTES, InvalidMaterial
+from app.services.material_list_cache import invalidate_material_list, list_cached_materials
+from app.services.supabase_storage import delete_object, download_object
 from app.views.course import MaterialUpdate, MaterialView
 
 
@@ -34,7 +38,7 @@ def list_materials(
     course = session.get(Course, course_id)
     if not course or not can_read_course(course, user, session):
         raise HTTPException(404, "course not found")
-    return session.exec(select(Material).where(Material.course_id == course_id).order_by(Material.created_at)).all()
+    return list_cached_materials(course_id, session)
 
 
 @router.post(
@@ -54,49 +58,18 @@ def upload_material(
         raise HTTPException(404, "course not found")
 
     filename = PurePath(file.filename or "").name.strip()
-    if not filename:
-        raise HTTPException(422, "a filename is required")
-    if len(filename) > 255:
-        raise HTTPException(422, "Filename must not exceed 255 characters.")
     content = file.file.read(MAX_MATERIAL_BYTES + 1)
+    file.file.close()
     try:
-        suffix, mime_type = validate_upload(filename, content)
+        material, _ = persist_course_material(
+            course_id=course_id,
+            filename=filename,
+            content=content,
+            token=bearer_token(request),
+            session=session,
+        )
     except InvalidMaterial as exc:
         raise HTTPException(422, str(exc)) from exc
-
-    try:
-        chunks = extract_chunks(suffix, content)
-        extraction_status = ExtractionState.ready
-        extraction_error = None
-    except InvalidMaterial as exc:
-        chunks = []
-        extraction_status = ExtractionState.failed
-        extraction_error = str(exc)
-
-    storage_key = f"{course_id}/{uuid4()}.{suffix}"
-    token = bearer_token(request)
-    upload_object(storage_key, token, content, mime_type)
-    material = Material(
-        course_id=course_id,
-        original_filename=filename,
-        storage_key=storage_key,
-        extraction_status=extraction_status,
-        extraction_error=extraction_error,
-    )
-    session.add(material)
-    for ordinal, (location, text) in enumerate(chunks):
-        session.add(MaterialChunk(material_id=material.id, ordinal=ordinal, text=text, location=location))
-    try:
-        session.commit()
-        session.refresh(material)
-    except Exception:
-        session.rollback()
-        try:
-            delete_object(storage_key, token)
-        except HTTPException:
-            pass
-        raise
-
     return material
 
 
@@ -122,6 +95,7 @@ def rename_material(
     material.original_filename = filename
     session.add(material)
     session.commit()
+    invalidate_material_list(course.id)
     session.refresh(material)
     return material
 
@@ -141,7 +115,12 @@ def download_material(
         raise HTTPException(404, "material not found")
     token = bearer_token(request)
     content = download_object(material.storage_key, token)
-    mime_type = "application/pdf" if material.original_filename.lower().endswith(".pdf") else "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+    suffix = PurePath(material.original_filename).suffix.lower()
+    mime_type = {
+        ".pdf": "application/pdf",
+        ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        ".txt": "text/plain; charset=utf-8",
+    }.get(suffix, "application/octet-stream")
     return Response(
         content=content,
         media_type=mime_type,
@@ -170,8 +149,17 @@ def delete_material(
     if used:
         raise HTTPException(409, "This material supports a quiz question and cannot be removed.")
     token = bearer_token(request)
-    delete_object(material.storage_key, token)
-    for chunk in session.exec(select(MaterialChunk).where(MaterialChunk.material_id == material_id)).all():
-        session.delete(chunk)
-    session.delete(material)
+    storage_key = material.storage_key
+    course_id = material.course_id
+    try:
+        session.exec(delete(MaterialChunk).where(MaterialChunk.material_id == material_id))
+        session.delete(material)
+        session.flush()
+    except IntegrityError as exc:
+        session.rollback()
+        if getattr(exc.orig, "sqlstate", None) == "23503":
+            raise HTTPException(409, "This material is still referenced and cannot be removed.") from exc
+        raise
+    delete_object(storage_key, token)
     session.commit()
+    invalidate_material_list(course_id)
