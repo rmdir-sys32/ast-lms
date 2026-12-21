@@ -13,7 +13,7 @@ import {
 } from "@hugeicons/core-free-icons";
 import { useStudentLearning } from "@/controllers/use-student-learning";
 import type { ApplicationProfile } from "@/models/auth";
-import { Button } from "@/components/ui/button";
+import { IconAction as Button } from "@/components/icon-action";
 import { CourseRemovalButton } from "@/views/course-removal-button";
 
 export function StudentDashboard({
@@ -43,7 +43,7 @@ export function StudentDashboard({
           <div>
             <p className="text-sm font-medium text-white/80">AST LMS · Student</p>
             <h1 className="mt-2 text-3xl font-medium tracking-[-0.025em] sm:text-4xl">Welcome, {profile.display_name}</h1>
-            <p className="mt-3 text-base leading-7 text-white/85">Pick up a lesson, review your materials, or take a quiz.</p>
+            
           </div>
           <Button variant="outline" className="border-white/50 bg-white text-[#123b9f] hover:bg-[#eff5ff]" onPress={onSignOut}>
             <HugeiconsIcon icon={Logout01Icon} aria-hidden="true" />
@@ -71,7 +71,7 @@ export function StudentDashboard({
                 <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-6 text-[#17633d]" aria-hidden="true" />
                 <div>
                   <h2 id="quiz-result-heading" tabIndex={-1} className="font-semibold">Quiz submitted</h2>
-                  <p className="mt-1 text-sm text-[#505b70]">Your result has been saved.</p>
+                  
                 </div>
               </div>
               <p className="text-lg font-semibold tabular-nums">{learning.result.score} / {learning.result.total_questions}</p>
@@ -95,7 +95,7 @@ export function StudentDashboard({
           <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
             <div>
               <h2 id="my-courses-heading" className="text-xl font-semibold tracking-[-0.02em]">My courses</h2>
-              <p className="mt-1 text-sm text-[#505b70]">Your enrolled courses and quiz progress.</p>
+              
             </div>
             <p className="rounded-full bg-[#bfdbfe] px-4 py-2 text-sm font-medium text-[#123b9f]">
               {learning.loading ? "Loading courses" : `${enrolledCourses.length} enrolled`}
@@ -104,7 +104,7 @@ export function StudentDashboard({
           {learning.loading ? (
             <p role="status" className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">Loading your courses…</p>
           ) : enrolledCourses.length === 0 ? (
-            <p className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">You are not enrolled in a course yet. Choose one from the catalog below.</p>
+            <p className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-8 text-sm text-[#505b70]">No enrolled courses.</p>
           ) : (
             <div className="divide-y divide-[#d8e1f0] rounded-[15px] border border-[#d8e1f0] bg-white">
               {enrolledCourses.map((course) => {
@@ -134,11 +134,11 @@ export function StudentDashboard({
                       </div>
                       <div className="flex flex-wrap gap-2">
                         <CourseRemovalButton courseId={course.id} courseTitle={course.title} />
-                        <Button variant="outline" aria-pressed={materialsOpen} isDisabled={learning.busyKey === `materials:${course.id}`} onPress={() => void learning.toggleMaterials(course.id)}>
+                        <Button variant="outline" aria-label="Course materials" aria-pressed={materialsOpen} isDisabled={learning.busyKey === `materials:${course.id}`} onPress={() => void learning.toggleMaterials(course.id)}>
                           <HugeiconsIcon icon={BookOpen01Icon} aria-hidden="true" />
                           {materialsOpen ? "Hide materials" : "Materials"}
                         </Button>
-                        <Button variant="outline" aria-pressed={quizzesOpen} isDisabled={learning.busyKey === `quizzes:${course.id}`} onPress={() => void learning.toggleQuizzes(course.id)}>
+                        <Button variant="outline" aria-label="Quizzes" aria-pressed={quizzesOpen} isDisabled={learning.busyKey === `quizzes:${course.id}`} onPress={() => void learning.toggleQuizzes(course.id)}>
                           <HugeiconsIcon icon={Rocket01Icon} aria-hidden="true" />
                           {quizzesOpen ? "Hide quizzes" : "Quizzes"}
                         </Button>
@@ -149,7 +149,7 @@ export function StudentDashboard({
                       <div className="mt-5 border-t border-[#d8e1f0] pt-4">
                         <h4 className="font-semibold">Course materials</h4>
                         {(learning.materials[course.id] ?? []).length === 0 ? (
-                          <p className="mt-2 text-sm text-[#505b70]">No course materials are available yet.</p>
+                          <p className="mt-2 text-sm text-[#505b70]">No materials yet.</p>
                         ) : (
                           <ul className="mt-2 divide-y divide-[#e7edf7]">
                             {learning.materials[course.id].map((material) => (
@@ -173,7 +173,7 @@ export function StudentDashboard({
                       <div className="mt-5 border-t border-[#d8e1f0] pt-4">
                         <h4 className="font-semibold">Published quizzes</h4>
                         {(learning.quizzes[course.id] ?? []).length === 0 ? (
-                          <p className="mt-2 text-sm text-[#505b70]">No published quizzes are available yet.</p>
+                          <p className="mt-2 text-sm text-[#505b70]">No published quizzes yet.</p>
                         ) : (
                           <ul className="mt-2 divide-y divide-[#e7edf7]">
                             {learning.quizzes[course.id].map((quiz) => (
@@ -202,7 +202,7 @@ export function StudentDashboard({
         <section aria-labelledby="course-catalog-heading">
           <div className="mb-5">
             <h2 id="course-catalog-heading" className="text-xl font-semibold tracking-[-0.02em]">Course catalog</h2>
-            <p className="mt-1 text-sm text-[#505b70]">Browse published courses and enroll to get started.</p>
+            
           </div>
           {learning.loading ? (
             <p role="status" className="rounded-[15px] border border-[#d8e1f0] bg-white px-5 py-7 text-sm text-[#505b70]">Loading the course catalog…</p>
@@ -316,7 +316,7 @@ function QuizAttempt({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#d8e1f0] pb-4">
         <div>
           <h2 id="quiz-attempt-heading" tabIndex={-1} className="text-lg font-semibold">Quiz in progress</h2>
-          <p className="mt-1 text-sm text-[#505b70]">Your answers are kept in this browser until you submit.</p>
+          
         </div>
         <p className={`rounded-md px-3 py-2 font-mono text-sm font-semibold tabular-nums ${secondsLeft !== null && secondsLeft < 60 ? "bg-[#fff5f5] text-[#8b2525]" : "bg-[#e8efff] text-[#123b9f]"}`} aria-live="polite">{timerText}</p>
       </div>
