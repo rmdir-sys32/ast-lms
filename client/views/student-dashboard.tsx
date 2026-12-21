@@ -14,6 +14,7 @@ import {
 import { useStudentLearning } from "@/controllers/use-student-learning";
 import type { ApplicationProfile } from "@/models/auth";
 import { Button } from "@/components/ui/button";
+import { CourseRemovalButton } from "@/views/course-removal-button";
 
 export function StudentDashboard({
   profile,
@@ -132,6 +133,7 @@ export function StudentDashboard({
                         </div>
                       </div>
                       <div className="flex flex-wrap gap-2">
+                        <CourseRemovalButton courseId={course.id} courseTitle={course.title} />
                         <Button variant="outline" aria-pressed={materialsOpen} isDisabled={learning.busyKey === `materials:${course.id}`} onPress={() => void learning.toggleMaterials(course.id)}>
                           <HugeiconsIcon icon={BookOpen01Icon} aria-hidden="true" />
                           {materialsOpen ? "Hide materials" : "Materials"}

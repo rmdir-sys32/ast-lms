@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { CourseRemovalButton } from "@/views/course-removal-button";
 import { useInstructorCourses } from "@/controllers/use-instructor-courses";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
@@ -153,6 +154,7 @@ export function InstructorDashboard({
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap justify-end gap-2">
+                          <CourseRemovalButton courseId={course.id} courseTitle={course.title} instructor />
                           <Button size="sm" variant="outline" isDisabled={saving} aria-label={`Edit ${course.title}`} onPress={() => beginEdit(course)}>
                             <HugeiconsIcon icon={Edit02Icon} aria-hidden="true" />
                           </Button>
