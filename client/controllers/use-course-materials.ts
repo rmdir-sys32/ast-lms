@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { generateQuizFromUpload, type GeneratedQuiz, type QuizDifficulty } from "@/models/quiz-generation-client";
 import {
   deleteMaterial as removeMaterial,
   downloadMaterial as fetchMaterial,
@@ -21,6 +22,10 @@ export function useCourseMaterials(courseId: string) {
   const [message, setMessage] = useState("");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
+  const [generateOnUpload, setGenerateOnUpload] = useState(false);
+  const [questionCount, setQuestionCount] = useState(5);
+  const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
+  const [generatedQuizzes, setGeneratedQuizzes] = useState<(GeneratedQuiz & { localId: string; filename: string })[]>([]);
 
   useEffect(() => {
     let active = true;
@@ -61,6 +66,13 @@ export function useCourseMaterials(courseId: string) {
     setError("");
     setMessage("");
     try {
+      if (generateOnUpload) {
+        const quiz = await generateQuizFromUpload(courseId, file, questionCount, difficulty);
+        setGeneratedQuizzes((current) => [...current, { ...quiz, localId: crypto.randomUUID(), filename: file.name }]);
+        formElement.reset();
+        setMessage("Quiz generated. Review below; this preview is not yet saved as a course quiz.");
+        return;
+      }
       const material = await uploadMaterialRequest(courseId, file);
       setMaterials((current) => [...current, material]);
       formElement.reset();
@@ -72,6 +84,15 @@ export function useCourseMaterials(courseId: string) {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Could not upload the file.");
     } finally {
+      // Generation stores the material before calling AI, even if that call fails.
+      if (generateOnUpload) {
+        try {
+          setMaterials(await listMaterials(courseId));
+          setLoadError("");
+        } catch {
+          setLoadError("Could not refresh materials. Reload before uploading the file again.");
+        }
+      }
       setBusy(false);
     }
   }
@@ -150,6 +171,10 @@ export function useCourseMaterials(courseId: string) {
   }
 
   return {
+    generateOnUpload, setGenerateOnUpload,
+    questionCount, setQuestionCount,
+    difficulty, setDifficulty,
+    generatedQuizzes,
     materials,
     loading,
     busy,
