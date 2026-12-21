@@ -100,3 +100,4 @@ These checks cover page rendering and navigation. Authentication submissions, OA
 - [done] Expanded AST-root .gitignore for local env secrets, dependency trees, virtualenvs, caches, build output, logs, and browser artifacts while retaining .env.example files.
 - [blocked] AST-root commit ce50f36 is on main and origin is git@github.com:rmdir-sys32/ast-lms.git; push was rejected because SSH authenticated as m-tabish without repository access. Add m-tabish as a collaborator or configure an authorized SSH identity, then run git -C E:\CODE\ast push -u origin main.
 - [verified] Switched AST root origin to github-rmdir identity, verified SSH as rmdir-sys32, and pushed main successfully; local main tracks origin/main.
+- [done] Updated root AGENTS.md to require a descriptive commit body alongside the subject; pushed commit f57c657 with a body via the RMDIR identity from AST root.
