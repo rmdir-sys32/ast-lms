@@ -1,0 +1,14 @@
+[project]
+name = "ast-backend"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi==0.168.4",
+    "psycopg[binary]==3.3.10",
+    "pypdf==7.4.2",
+    "python-docx==1.2.0",
+    "python-multipart==0.0.37",
+    "sqlmodel==0.0.51",
+    "supabase==2.34.3",
+    "uvicorn[standard]==0.58.0",
+]

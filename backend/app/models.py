@@ -1,0 +1,121 @@
+from datetime import datetime, timezone
+from enum import StrEnum
+from uuid import UUID, uuid4
+
+from sqlalchemy import Column, DateTime, ForeignKey, String, UniqueConstraint
+from sqlalchemy.dialects.postgresql import JSONB, UUID as PGUUID
+from sqlmodel import Field, SQLModel
+
+
+def utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Role(StrEnum):
+    instructor = "instructor"
+    student = "student"
+
+
+class PublishState(StrEnum):
+    draft = "draft"
+    published = "published"
+
+
+class ExtractionState(StrEnum):
+    pending = "pending"
+    ready = "ready"
+    failed = "failed"
+
+
+class AttemptState(StrEnum):
+    in_progress = "in_progress"
+    submitted = "submitted"
+    expired = "expired"
+
+
+class UserProfile(SQLModel, table=True):
+    __tablename__ = "user_profiles"
+
+    # Supabase owns auth.users outside SQLModel metadata; the SQL migration keeps the DB FK.
+    id: UUID = Field(sa_column=Column(PGUUID(as_uuid=True), primary_key=True))
+    role: Role = Field(sa_type=String)
+    display_name: str
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Course(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    owner_id: UUID = Field(foreign_key="user_profiles.id", index=True)
+    title: str
+    description: str = ""
+    status: PublishState = Field(default=PublishState.draft, sa_type=String)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Material(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    course_id: UUID = Field(foreign_key="course.id", index=True)
+    original_filename: str
+    storage_key: str = Field(unique=True, index=True)
+    extraction_status: ExtractionState = Field(default=ExtractionState.pending, sa_type=String)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class MaterialChunk(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    material_id: UUID = Field(foreign_key="material.id", index=True)
+    ordinal: int
+    text: str
+    location: str = ""
+    __table_args__ = (UniqueConstraint("material_id", "ordinal"),)
+
+
+class Enrollment(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    student_id: UUID = Field(foreign_key="user_profiles.id", index=True)
+    course_id: UUID = Field(foreign_key="course.id", index=True)
+    created_at: datetime = Field(default_factory=utc_now)
+    __table_args__ = (UniqueConstraint("student_id", "course_id"),)
+
+
+class Quiz(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    course_id: UUID = Field(foreign_key="course.id", index=True)
+    title: str
+    duration_seconds: int = Field(gt=0)
+    status: PublishState = Field(default=PublishState.draft, sa_type=String)
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Question(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    quiz_id: UUID = Field(foreign_key="quiz.id", index=True)
+    prompt: str
+    options: list[dict[str, str]] = Field(sa_column=Column(JSONB, nullable=False))
+    correct_option_id: str
+    source_chunk_id: UUID = Field(foreign_key="materialchunk.id")
+    source_excerpt: str
+    approved: bool = False
+    created_at: datetime = Field(default_factory=utc_now)
+
+
+class Attempt(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    student_id: UUID = Field(foreign_key="user_profiles.id", index=True)
+    quiz_id: UUID = Field(foreign_key="quiz.id", index=True)
+    started_at: datetime = Field(default_factory=utc_now)
+    expires_at: datetime
+    question_order: list[str] = Field(sa_column=Column(JSONB, nullable=False))
+    option_order: dict[str, list[str]] = Field(sa_column=Column(JSONB, nullable=False))
+    status: AttemptState = Field(default=AttemptState.in_progress, sa_type=String)
+    score: int | None = None
+    total_questions: int | None = None
+    __table_args__ = (UniqueConstraint("student_id", "quiz_id"),)
+
+
+class Answer(SQLModel, table=True):
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    attempt_id: UUID = Field(foreign_key="attempt.id", index=True)
+    question_id: UUID = Field(foreign_key="question.id")
+    selected_option_id: str | None = None
+    __table_args__ = (UniqueConstraint("attempt_id", "question_id"),)

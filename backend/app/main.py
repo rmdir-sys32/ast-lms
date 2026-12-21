@@ -1,0 +1,47 @@
+from fastapi import Depends, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from app import models  # register SQLModel tables before startup
+from app.auth import Principal, current_user, require_role
+from app.config import settings
+from app.database import create_tables
+from app.models import Role
+from app.controllers.courses import router as courses_router
+
+app = FastAPI(title="AST LMS API", version="0.1.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[settings.frontend_origin],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["Authorization", "Content-Type"],
+)
+app.include_router(courses_router)
+
+
+@app.on_event("startup")
+def initialize_database() -> None:
+    create_tables()
+
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.get("/api/me")
+def me(user: Principal = Depends(current_user)) -> dict[str, str]:
+    return {"id": str(user.id), "role": user.role.value, "display_name": user.display_name}
+
+
+@app.get("/api/instructor/dashboard")
+def instructor_dashboard(
+    user: Principal = Depends(require_role(Role.instructor)),
+) -> dict[str, str]:
+    return {"message": f"Welcome, {user.display_name}", "role": user.role.value}
+
+
+@app.get("/api/student/dashboard")
+def student_dashboard(
+    user: Principal = Depends(require_role(Role.student)),
+) -> dict[str, str]:
+    return {"message": f"Welcome, {user.display_name}", "role": user.role.value}
