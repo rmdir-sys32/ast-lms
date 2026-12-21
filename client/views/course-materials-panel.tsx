@@ -46,7 +46,7 @@ export function CourseMaterialsPanel({
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h3 id="materials-heading" className="text-lg font-semibold">
-          Materials for {course.title}
+          Course materials
         </h3>
         <Button variant="outline" onPress={onClose}>
           <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
@@ -77,7 +77,7 @@ export function CourseMaterialsPanel({
           {busy ? "Working..." : "Upload material"}
         </Button>
       </form>
-      <p className="mt-2 text-sm text-[#505b70]">Maximum size: 15 MB. Text extraction starts after upload.</p>
+      <p className="mt-2 text-sm text-[#505b70]">PDF or DOCX ? Up to 15 MB</p>
 
       {error && <p role="alert" className="mt-4 rounded-[15px] border border-[#e8b4b4] bg-[#fff5f5] px-4 py-3 text-sm leading-6 text-[#8b2525]">{error}</p>}
       {message && <p role="status" className="mt-4 rounded-[15px] bg-[#e6f5ee] px-4 py-3 text-sm leading-6 text-[#17633d]">{message}</p>}
@@ -90,7 +90,7 @@ export function CourseMaterialsPanel({
           <p role="alert" className="mt-3 rounded-[15px] border border-[#e8b4b4] bg-[#fff5f5] px-4 py-3 text-sm leading-6 text-[#8b2525]">Materials could not be loaded: {loadError}</p>
         ) : materials.length === 0 ? (
           <p className="mt-3 rounded-[15px] border border-[#d8e1f0] px-4 py-5 text-sm leading-6 text-[#505b70]">
-            No materials yet. Upload a PDF or DOCX to extract readable text for this course.
+            No materials yet.
           </p>
         ) : (
           <ul className="mt-3 divide-y divide-[#d8e1f0] border-y border-[#d8e1f0]">

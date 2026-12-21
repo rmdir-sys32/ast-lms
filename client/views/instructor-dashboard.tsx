@@ -70,9 +70,7 @@ export function InstructorDashboard({
             <h1 className="mt-2 text-3xl font-medium tracking-[-0.025em] sm:text-4xl">
               Welcome, {displayName}
             </h1>
-            <p className="mt-3 max-w-xl text-base leading-7 text-white/85">
-              Create courses, manage materials, and publish learning content.
-            </p>
+
           </div>
           <Button
             variant="outline"
@@ -92,7 +90,7 @@ export function InstructorDashboard({
               <h2 id="courses-heading" className="text-xl font-semibold tracking-[-0.02em]">
                 Courses
               </h2>
-              <p className="mt-1 text-sm text-[#505b70]">Your published courses and drafts.</p>
+              
             </div>
             <p className="rounded-[15px] bg-[#bfdbfe] px-4 py-2.5 text-sm font-medium text-[#123b9f]">
               {loading ? "Loading courses" : loadError ? "Unavailable" : `${courses.length} ${courses.length === 1 ? "course" : "courses"}`}
@@ -113,7 +111,7 @@ export function InstructorDashboard({
               <div className="px-6 py-10 sm:px-8">
                 <h3 className="font-semibold">No courses yet</h3>
                 <p className="mt-2 max-w-lg text-sm leading-6 text-[#505b70]">
-                  Create a course to get started. It will stay a draft until you publish it.
+                  Create your first course.
                 </p>
               </div>
             ) : (
@@ -163,7 +161,7 @@ export function InstructorDashboard({
                             variant="outline"
                             isDisabled={saving}
                             aria-pressed={materialsCourse?.id === course.id}
-                            aria-label={materialsCourse?.id === course.id ? `Close materials for ${course.title}` : `Manage materials for ${course.title}`}
+                            aria-label="Course materials"
                             onPress={() => toggleMaterials(course.id)}
                           >
                             <HugeiconsIcon icon={FolderOpenIcon} aria-hidden="true" />
@@ -233,9 +231,7 @@ export function InstructorDashboard({
           <h2 id={editingCourse ? "edit-course-heading" : "create-course-heading"} className="text-lg font-semibold tracking-[-0.02em]">
             {editingCourse ? "Edit course" : "Create a course"}
           </h2>
-          <p className="mt-2 text-sm leading-6 text-[#505b70]">
-            {editingCourse ? "Update the title or description." : "Start with a title and short description. A new course begins as a draft."}
-          </p>
+
           <form key={editingCourse?.id ?? "new-course"} className="mt-6 grid gap-5" onSubmit={handleSaveCourse}>
             <label className="grid gap-2 text-sm font-medium" htmlFor="course-title">
               Course title
