@@ -25,7 +25,7 @@ async function getAccessToken() {
   return data.session.access_token;
 }
 
-async function request<T>(path: string, init: RequestInit = {}) {
+export async function request<T>(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
   const headers = new Headers(init.headers);
   headers.set("Authorization", `Bearer ${token}`);
