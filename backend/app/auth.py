@@ -1,16 +1,16 @@
 from dataclasses import dataclass
 from uuid import UUID
 
-from fastapi import Depends, HTTPException
-from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from fastapi import Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
 from supabase import Client, create_client
 from sqlmodel import Session
 
 from app.config import settings
-from app.database import get_session
+from app.database import engine
 from app.models import Role, UserProfile
 
-bearer = HTTPBearer(auto_error=False)
 _supabase: Client | None = None
 
 
@@ -30,20 +30,49 @@ def get_supabase() -> Client:
     return _supabase
 
 
-def current_user(
-    credentials: HTTPAuthorizationCredentials | None = Depends(bearer),
-    session: Session = Depends(get_session),
-) -> Principal:
-    if credentials is None:
-        raise HTTPException(status_code=401, detail="Bearer token required")
+def resolve_principal(token: str, session: Session) -> Principal:
     try:
-        auth_user = get_supabase().auth.get_user(credentials.credentials).user
+        auth_user = get_supabase().auth.get_user(token).user
     except Exception as exc:
         raise HTTPException(status_code=401, detail="Invalid or expired access token") from exc
     profile = session.get(UserProfile, UUID(auth_user.id))
     if profile is None:
         raise HTTPException(status_code=403, detail="No application role is assigned to this account")
-    return Principal(id=profile.id, role=profile.role, display_name=profile.display_name)
+    return Principal(
+        id=profile.id,
+        role=Role(profile.role),
+        display_name=profile.display_name,
+    )
+
+
+class AuthenticationMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next):
+        if request.method == "OPTIONS" or not request.url.path.startswith("/api/"):
+            return await call_next(request)
+
+        authorization = request.headers.get("authorization", "")
+        scheme, _, token = authorization.partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            return JSONResponse({"detail": "Bearer token required"}, status_code=401)
+
+        try:
+            if engine is None:
+                return JSONResponse({"detail": "DATABASE_URL is not configured"}, status_code=503)
+            with Session(engine) as session:
+                request.state.principal = resolve_principal(token, session)
+        except HTTPException as exc:
+            return JSONResponse({"detail": exc.detail}, status_code=exc.status_code)
+        except Exception:
+            return JSONResponse({"detail": "Authentication service unavailable"}, status_code=503)
+
+        return await call_next(request)
+
+
+def current_user(request: Request) -> Principal:
+    principal = getattr(request.state, "principal", None)
+    if principal is None:
+        raise HTTPException(status_code=401, detail="Authentication required")
+    return principal
 
 
 def require_role(role: Role):

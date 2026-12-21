@@ -106,3 +106,9 @@ FE/BE: Added checkpoint area prefixes to AGENTS.md: FE for frontend, BE for back
 FE/BE: New progress entries use FE: for frontend and BE: for backend; use both prefixes when a checkpoint covers both.
 - FE/BE: [verified] /api/me returns the authenticated profile role; frontend selects /api/instructor/dashboard or /api/student/dashboard accordingly. Direct dashboard UI check still reports Failed to fetch and needs CORS/network diagnosis.
 - REPO: [done] Normalized all progress checkpoints to lead with FE:, BE:, FE/BE:, or RE: followed by status for quick scanning.
+- BE: [done] Moved CORS outside AuthenticationMiddleware so preflight OPTIONS requests can reach CORSMiddleware before Bearer-token enforcement.
+- BE: [done] AuthenticationMiddleware now passes OPTIONS through so CORS preflight can be answered before token checks; restarting API and rechecking preflight.
+- BE: [verified] Python compileall passes after normalizing database role strings to the Role enum.
+- FE/BE: [verified] CORS preflight on updated FastAPI returns 200; authenticated direct checks on the updated API returned 200 for /api/me plus the instructor-specific and student-specific dashboard endpoint with correct roles.
+- FE/BE: [blocked] Browser still reaches the already-running stale API process on port 8000, which returns 500. Restart the existing backend process on 8000 to load CORS preflight and role enum fixes; no extra server is required. Same-origin Next.js API rewrite is in place.
+- FE: [done] Same-origin dashboard API requests use the AST_API_ORIGIN Next.js rewrite; kept checkpoint in root docs/progress.md.

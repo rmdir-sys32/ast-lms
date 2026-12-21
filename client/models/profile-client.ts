@@ -6,7 +6,7 @@ export async function getApplicationProfile(): Promise<ApplicationProfile> {
   if (error) throw error;
   if (!data.session) throw new Error("Your session has expired. Sign in again.");
 
-  const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000"}/api/me`, {
+  const response = await fetch("/api/me", {
     headers: { Authorization: `Bearer ${data.session.access_token}` },
     cache: "no-store",
   });
@@ -17,7 +17,7 @@ export async function getApplicationProfile(): Promise<ApplicationProfile> {
   }
   const profile = result as ApplicationProfile;
   const dashboardResponse = await fetch(
-    `${process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000"}/api/${profile.role}/dashboard`,
+    `/api/${profile.role}/dashboard`,
     {
       headers: { Authorization: `Bearer ${data.session.access_token}` },
       cache: "no-store",

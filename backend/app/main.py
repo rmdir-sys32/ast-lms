@@ -1,13 +1,14 @@
 from fastapi import Depends, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app import models  # register SQLModel tables before startup
-from app.auth import Principal, current_user, require_role
+from app.auth import AuthenticationMiddleware, Principal, current_user, require_role
 from app.config import settings
 from app.database import create_tables
 from app.models import Role
 from app.controllers.courses import router as courses_router
 
 app = FastAPI(title="AST LMS API", version="0.1.0")
+app.add_middleware(AuthenticationMiddleware)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[settings.frontend_origin],
