@@ -5,6 +5,7 @@ import {
   createCourse,
   listInstructorCourses,
   publishCourse,
+  updateCourse,
   type Course,
 } from "@/models/course-client";
 
@@ -12,9 +13,11 @@ export function useInstructorCourses() {
   const [courses, setCourses] = useState<Course[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-const [loadError, setLoadError] = useState("");
-const [actionError, setActionError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [message, setMessage] = useState("");
+  const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+  const [materialsCourseId, setMaterialsCourseId] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -23,15 +26,34 @@ const [actionError, setActionError] = useState("");
         if (active) setCourses(result);
       })
       .catch((cause: unknown) => {
-if (active) setLoadError(cause instanceof Error ? cause.message : "Could not load courses.");
+        if (active) {
+          setLoadError(cause instanceof Error ? cause.message : "Could not load courses.");
+        }
       })
       .finally(() => {
         if (active) setLoading(false);
       });
-    return () => { active = false; };
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  async function handleCreate(event: FormEvent<HTMLFormElement>) {
+  function beginEdit(course: Course) {
+    setEditingCourse(course);
+    setActionError("");
+    setMessage("");
+  }
+
+  function cancelEdit() {
+    setEditingCourse(null);
+  }
+
+  function toggleMaterials(courseId: string) {
+    setMaterialsCourseId((current) => current === courseId ? null : courseId);
+  }
+
+  async function handleSaveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
@@ -40,15 +62,23 @@ if (active) setLoadError(cause instanceof Error ? cause.message : "Could not loa
     if (!title) return;
 
     setSaving(true);
-setActionError("");
+    setActionError("");
     setMessage("");
     try {
-      const course = await createCourse(title, description);
-      setCourses((current) => [course, ...current]);
+      const course = editingCourse
+        ? await updateCourse(editingCourse.id, title, description)
+        : await createCourse(title, description);
+      setCourses((current) => {
+        const exists = current.some((item) => item.id === course.id);
+        return exists
+          ? current.map((item) => item.id === course.id ? course : item)
+          : [course, ...current];
+      });
       formElement.reset();
-      setMessage("Course created as a draft. Publish it when it is ready for students.");
+      setEditingCourse(null);
+      setMessage(editingCourse ? "Course details saved." : "Course created as a draft.");
     } catch (cause) {
-setActionError(cause instanceof Error ? cause.message : "Could not create the course.");
+      setActionError(cause instanceof Error ? cause.message : "Could not save the course.");
     } finally {
       setSaving(false);
     }
@@ -56,17 +86,34 @@ setActionError(cause instanceof Error ? cause.message : "Could not create the co
 
   async function handlePublish(courseId: string) {
     setSaving(true);
-setActionError("");
+    setActionError("");
+    setMessage("");
     try {
       const course = await publishCourse(courseId);
       setCourses((current) => current.map((item) => item.id === course.id ? course : item));
-      setMessage("Course published and available in the catalog.");
+      setMessage("Course published and available to enrolled students.");
     } catch (cause) {
-setActionError(cause instanceof Error ? cause.message : "Could not publish the course.");
+      setActionError(cause instanceof Error ? cause.message : "Could not publish the course.");
     } finally {
       setSaving(false);
     }
   }
 
-return { courses, loading, saving, loadError, actionError, message, handleCreate, handlePublish };
+  const materialsCourse = courses.find((course) => course.id === materialsCourseId) ?? null;
+
+  return {
+    courses,
+    loading,
+    saving,
+    loadError,
+    actionError,
+    message,
+    editingCourse,
+    materialsCourse,
+    beginEdit,
+    cancelEdit,
+    toggleMaterials,
+    handleSaveCourse,
+    handlePublish,
+  };
 }

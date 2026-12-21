@@ -9,6 +9,15 @@ export type Course = {
   created_at: string;
 };
 
+export type Material = {
+  id: string;
+  course_id: string;
+  original_filename: string;
+  extraction_status: "pending" | "ready" | "failed";
+  extraction_error: string | null;
+  created_at: string;
+};
+
 async function getAccessToken() {
   const { data, error } = await createClient().auth.getSession();
   if (error) throw error;
@@ -18,15 +27,17 @@ async function getAccessToken() {
 
 async function request<T>(path: string, init: RequestInit = {}) {
   const token = await getAccessToken();
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  if (!(init.body instanceof FormData)) {
+    headers.set("Content-Type", "application/json");
+  }
   const response = await fetch(path, {
     ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-      ...init.headers,
-    },
+    headers,
     cache: "no-store",
   });
+  if (response.status === 204) return undefined as T;
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.detail ?? "The course request failed.");
   return result as T;
@@ -45,4 +56,48 @@ export function createCourse(title: string, description: string) {
 
 export function publishCourse(courseId: string) {
   return request<Course>(`/api/courses/${courseId}/publish`, { method: "PATCH" });
+}
+
+export function updateCourse(courseId: string, title: string, description: string) {
+  return request<Course>(`/api/courses/${courseId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title, description }),
+  });
+}
+
+export function listMaterials(courseId: string) {
+  return request<Material[]>(`/api/courses/${courseId}/materials`);
+}
+
+export function uploadMaterial(courseId: string, file: File) {
+  const formData = new FormData();
+  formData.set("file", file);
+  return request<Material>(`/api/courses/${courseId}/materials`, {
+    method: "POST",
+    body: formData,
+  });
+}
+
+export function renameMaterial(materialId: string, originalFilename: string) {
+  return request<Material>(`/api/materials/${materialId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ original_filename: originalFilename }),
+  });
+}
+
+export async function downloadMaterial(materialId: string) {
+  const token = await getAccessToken();
+  const response = await fetch(`/api/materials/${materialId}/download`, {
+    headers: { Authorization: `Bearer ${token}` },
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const result = await response.json().catch(() => ({}));
+    throw new Error(result.detail ?? "The material download failed.");
+  }
+  return response.blob();
+}
+
+export function deleteMaterial(materialId: string) {
+  return request<void>(`/api/materials/${materialId}`, { method: "DELETE" });
 }

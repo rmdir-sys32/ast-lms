@@ -4,6 +4,8 @@ import { cn } from "cn"
 import Link from "next/link"
 import { GoogleSignInButton } from "@/components/google-sign-in-button"
 import { useAuthForm } from "@/controllers/use-auth-form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { Login01Icon, User02Icon } from "@hugeicons/core-free-icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -68,10 +70,19 @@ export function LoginForm({
               </Field>
               <Field>
                 <div className="grid grid-cols-2 gap-3">
-                  <Button type="submit" isDisabled={isSubmitting}>{isSubmitting ? "Signing in…" : "Login"}</Button>
-                  <Button type="button" variant="outline" isDisabled={isSubmitting} onPress={() => handleAutoLogin("instructor")}>Auto Login Instructor</Button>
+                  <Button type="submit" isDisabled={isSubmitting}>
+                    <HugeiconsIcon icon={Login01Icon} aria-hidden="true" />
+                    {isSubmitting ? "Signing in…" : "Login"}
+                  </Button>
+                  <Button type="button" variant="outline" isDisabled={isSubmitting} onPress={() => handleAutoLogin("instructor")}>
+                    <HugeiconsIcon icon={User02Icon} aria-hidden="true" />
+                    Auto Login Instructor
+                  </Button>
                 </div>
-                <Button type="button" variant="outline" isDisabled={isSubmitting} onPress={() => handleAutoLogin("student")}>Auto Login Student</Button>
+                <Button type="button" variant="outline" isDisabled={isSubmitting} onPress={() => handleAutoLogin("student")}>
+                  <HugeiconsIcon icon={User02Icon} aria-hidden="true" />
+                  Auto Login Student
+                </Button>
                 <FieldDescription className="text-center">
                   Don&apos;t have an account? <Link href="/signup">Sign up</Link>
                 </FieldDescription>

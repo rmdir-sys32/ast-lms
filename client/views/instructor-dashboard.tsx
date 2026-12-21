@@ -1,8 +1,19 @@
 "use client";
 
 import { useInstructorCourses } from "@/controllers/use-instructor-courses";
+import { HugeiconsIcon } from "@hugeicons/react";
+import {
+  Add01Icon,
+  Edit02Icon,
+  FloppyDiskIcon,
+  FolderOpenIcon,
+  Logout01Icon,
+  Rocket01Icon,
+  Cancel01Icon,
+} from "@hugeicons/core-free-icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { CourseMaterialsPanel } from "@/views/course-materials-panel";
 import {
   Table,
   TableBody,
@@ -26,7 +37,12 @@ export function InstructorDashboard({
     loadError,
     actionError,
     message,
-    handleCreate,
+    editingCourse,
+    materialsCourse,
+    beginEdit,
+    cancelEdit,
+    toggleMaterials,
+    handleSaveCourse,
     handlePublish,
   } = useInstructorCourses();
 
@@ -40,7 +56,7 @@ export function InstructorDashboard({
               Welcome, {displayName}
             </h1>
             <p className="mt-3 max-w-xl text-base leading-7 text-white/85">
-              Create courses and publish them to your learning catalog.
+              Create courses, manage materials, and publish learning content.
             </p>
           </div>
           <Button
@@ -48,6 +64,7 @@ export function InstructorDashboard({
             className="border-white/50 bg-white text-[#123b9f] hover:bg-[#eff5ff]"
             onPress={onSignOut}
           >
+            <HugeiconsIcon icon={Logout01Icon} aria-hidden="true" />
             Sign out
           </Button>
         </div>
@@ -60,9 +77,7 @@ export function InstructorDashboard({
               <h2 id="courses-heading" className="text-xl font-semibold tracking-[-0.02em]">
                 Courses
               </h2>
-              <p className="mt-1 text-sm text-[#505b70]">
-                Your published courses and drafts.
-              </p>
+              <p className="mt-1 text-sm text-[#505b70]">Your published courses and drafts.</p>
             </div>
             <p className="rounded-[15px] bg-[#bfdbfe] px-4 py-2.5 text-sm font-medium text-[#123b9f]">
               {loading ? "Loading courses" : loadError ? "Unavailable" : `${courses.length} ${courses.length === 1 ? "course" : "courses"}`}
@@ -74,14 +89,14 @@ export function InstructorDashboard({
               <div className="h-36 animate-pulse bg-[#e8efff]" role="status" aria-label="Loading courses" />
             ) : loadError ? (
               <div className="px-6 py-8 sm:px-8">
-                <h3 className="font-semibold">Course catalog unavailable</h3>
+                <h3 className="font-semibold">Course list unavailable</h3>
                 <p className="mt-2 max-w-lg text-sm leading-6 text-[#505b70]">
-                  The course service returned an error. Course creation or publishing may also be unavailable until it is resolved.
+                  The course service returned an error. Try loading the dashboard again later.
                 </p>
               </div>
             ) : courses.length === 0 ? (
               <div className="px-6 py-10 sm:px-8">
-                <h3 className="font-semibold">The catalog is empty</h3>
+                <h3 className="font-semibold">No courses yet</h3>
                 <p className="mt-2 max-w-lg text-sm leading-6 text-[#505b70]">
                   Create a course to get started. It will stay a draft until you publish it.
                 </p>
@@ -93,14 +108,14 @@ export function InstructorDashboard({
                   columns={[
                     { id: "course", label: "Course" },
                     { id: "status", label: "Status" },
-                    { id: "action", label: "Action" },
+                    { id: "actions", label: "Course actions" },
                   ]}
                 >
                   {(column) => (
                     <TableHead
                       id={column.id}
                       isRowHeader={column.id === "course"}
-                      className={`h-12 text-[#505b70] ${column.id === "status" ? "w-32" : ""} ${column.id === "action" ? "w-40 text-right" : ""}`}
+                      className={`h-12 text-[#505b70] ${column.id === "status" ? "w-32" : ""} ${column.id === "actions" ? "w-64 text-right" : ""}`}
                     >
                       {column.label}
                     </TableHead>
@@ -122,19 +137,33 @@ export function InstructorDashboard({
                           {course.status === "published" ? "Published" : "Draft"}
                         </span>
                       </TableCell>
-                      <TableCell className="text-right">
-                        {course.status === "draft" ? (
+                      <TableCell>
+                        <div className="flex flex-wrap justify-end gap-2">
+                          <Button size="sm" variant="outline" isDisabled={saving} aria-label={`Edit ${course.title}`} onPress={() => beginEdit(course)}>
+                            <HugeiconsIcon icon={Edit02Icon} aria-hidden="true" />
+                          </Button>
                           <Button
                             size="sm"
+                            variant="outline"
                             isDisabled={saving}
-                            className="bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
-                            onPress={() => void handlePublish(course.id)}
+                            aria-pressed={materialsCourse?.id === course.id}
+                            aria-label={materialsCourse?.id === course.id ? `Close materials for ${course.title}` : `Manage materials for ${course.title}`}
+                            onPress={() => toggleMaterials(course.id)}
                           >
-                            {saving ? "Publishing..." : "Publish course"}
+                            <HugeiconsIcon icon={FolderOpenIcon} aria-hidden="true" />
                           </Button>
-                        ) : (
-                          <span className="text-sm text-[#505b70]">Available to students</span>
-                        )}
+                          {course.status === "draft" && (
+                            <Button
+                              size="sm"
+                              isDisabled={saving}
+                              className="bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
+                              onPress={() => void handlePublish(course.id)}
+                            >
+                              <HugeiconsIcon icon={Rocket01Icon} aria-hidden="true" />
+                              {saving ? "Publishing..." : "Publish"}
+                            </Button>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -153,24 +182,33 @@ export function InstructorDashboard({
               {message}
             </p>
           )}
+
+          {materialsCourse && (
+            <CourseMaterialsPanel
+              key={materialsCourse.id}
+              course={materialsCourse}
+              onClose={() => toggleMaterials(materialsCourse.id)}
+            />
+          )}
         </section>
 
         <section
-          aria-labelledby="create-course-heading"
+          aria-labelledby={editingCourse ? "edit-course-heading" : "create-course-heading"}
           className="h-fit rounded-[15px] border border-[#d8e1f0] bg-white p-6 shadow-[0_12px_32px_rgba(18,59,159,0.06)]"
         >
-          <h2 id="create-course-heading" className="text-lg font-semibold tracking-[-0.02em]">
-            Create a course
+          <h2 id={editingCourse ? "edit-course-heading" : "create-course-heading"} className="text-lg font-semibold tracking-[-0.02em]">
+            {editingCourse ? "Edit course" : "Create a course"}
           </h2>
           <p className="mt-2 text-sm leading-6 text-[#505b70]">
-            Start with a title and short description. A new course begins as a draft.
+            {editingCourse ? "Update the title or description." : "Start with a title and short description. A new course begins as a draft."}
           </p>
-          <form className="mt-6 grid gap-5" onSubmit={handleCreate}>
+          <form key={editingCourse?.id ?? "new-course"} className="mt-6 grid gap-5" onSubmit={handleSaveCourse}>
             <label className="grid gap-2 text-sm font-medium" htmlFor="course-title">
               Course title
               <Input
                 id="course-title"
                 name="title"
+                defaultValue={editingCourse?.title ?? ""}
                 placeholder="For example, Data Structures"
                 required
                 maxLength={160}
@@ -182,19 +220,29 @@ export function InstructorDashboard({
               <textarea
                 id="course-description"
                 name="description"
+                defaultValue={editingCourse?.description ?? ""}
                 rows={4}
                 maxLength={2000}
                 placeholder="What will students learn?"
                 className="w-full resize-y rounded-[15px] border border-[#d8e1f0] bg-white px-3 py-3 text-sm leading-6 outline-none placeholder:text-[#737e92] focus-visible:ring-2 focus-visible:ring-[#1a5bfa]"
               />
             </label>
-            <Button
-              type="submit"
-              isDisabled={saving}
-              className="min-h-12 rounded-[15px] bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
-            >
-              {saving ? "Creating..." : "Create draft course"}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                isDisabled={saving}
+                className="h-12 min-h-12 flex-1 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
+              >
+                <HugeiconsIcon icon={editingCourse ? FloppyDiskIcon : Add01Icon} aria-hidden="true" />
+                {saving ? "Saving..." : editingCourse ? "Save changes" : "Create draft course"}
+              </Button>
+              {editingCourse && (
+                <Button type="button" variant="outline" isDisabled={saving} className="h-12 min-h-12" onPress={cancelEdit}>
+                  <HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />
+                  Cancel
+                </Button>
+              )}
+            </div>
           </form>
         </section>
       </div>

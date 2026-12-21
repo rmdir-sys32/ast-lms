@@ -4,6 +4,8 @@ import { cn } from "cn"
 import Link from "next/link"
 import { GoogleSignInButton } from "@/components/google-sign-in-button"
 import { useAuthForm } from "@/controllers/use-auth-form"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { UserAdd01Icon } from "@hugeicons/core-free-icons"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -74,7 +76,10 @@ export function SignupForm({
                 </FieldDescription>
               </Field>
               <Field>
-                <Button type="submit" isDisabled={isSubmitting}>{isSubmitting ? "Creating account…" : "Create Account"}</Button>
+                <Button type="submit" isDisabled={isSubmitting}>
+                  <HugeiconsIcon icon={UserAdd01Icon} aria-hidden="true" />
+                  {isSubmitting ? "Creating account…" : "Create Account"}
+                </Button>
                 <FieldDescription className="text-center">
                   Already have an account? <Link href="/login">Sign in</Link>
                 </FieldDescription>

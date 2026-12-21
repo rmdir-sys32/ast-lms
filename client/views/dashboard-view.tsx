@@ -6,6 +6,8 @@ import { getApplicationProfile } from "@/models/profile-client";
 import type { ApplicationProfile } from "@/models/auth";
 import { createClient } from "@/utils/supabase/client";
 import { Button } from "@/components/ui/button";
+import { HugeiconsIcon } from "@hugeicons/react";
+import { Logout01Icon } from "@hugeicons/core-free-icons";
 import { InstructorDashboard } from "@/views/instructor-dashboard";
 
 export function DashboardView() {
@@ -41,7 +43,10 @@ export function DashboardView() {
       <div className="mx-auto flex max-w-5xl flex-col gap-8">
         <header className="flex items-center justify-between gap-4">
           <div><p className="text-sm text-muted-foreground">AST LMS</p><h1 className="text-2xl font-semibold">{profile ? `Welcome, ${profile.display_name}` : "Your dashboard"}</h1></div>
-          <Button variant="outline" onPress={handleSignOut}>Sign out</Button>
+          <Button variant="outline" onPress={handleSignOut}>
+            <HugeiconsIcon icon={Logout01Icon} aria-hidden="true" />
+            Sign out
+          </Button>
         </header>
         {error ? (
           <section className="rounded-xl border bg-card p-6" aria-live="polite"><h2 className="font-semibold">Account setup needed</h2><p className="mt-2 text-sm text-muted-foreground">{error}</p></section>
