@@ -35,4 +35,4 @@ Keep secrets in ignored environment files. Never expose Supabase service credent
 
 ## Progress Checkpoints
 
-After each completed step, append one concise, informational checkpoint to `docs/progress.md`. Prefix frontend work with `FE:`, backend work with `BE:`, and repository-wide or shared work with `REPO:`. Include the result, verification, blocker, or next action needed for another agent to continue. Use `[done]`, `[verified]`, `[blocked]`, or `[next]`; preserve existing entries.
+After each completed step, append one concise, informational checkpoint to `docs/progress.md`. Start each entry with `- FE:`, `- BE:`, `- FE/BE:`, or `- REPO:` followed by `[done]`, `[verified]`, `[blocked]`, or `[next]` and a short result, verification, blocker, or next action for agent handoff. Preserve existing entries.
