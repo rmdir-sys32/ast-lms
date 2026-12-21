@@ -6,6 +6,9 @@ from app.config import settings
 from app.database import create_tables
 from app.models import Role
 from app.controllers.courses import router as courses_router
+from app.controllers.materials import router as materials_router
+from app.controllers.quizzes import router as quizzes_router
+from app.controllers.attempts import router as attempts_router
 
 app = FastAPI(title="AST LMS API", version="0.1.0")
 app.add_middleware(AuthenticationMiddleware)
@@ -17,6 +20,9 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type"],
 )
 app.include_router(courses_router)
+app.include_router(materials_router)
+app.include_router(quizzes_router)
+app.include_router(attempts_router)
 
 
 @app.on_event("startup")

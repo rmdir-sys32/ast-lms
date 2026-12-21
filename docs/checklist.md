@@ -34,6 +34,7 @@ Based on the [architecture](architecture.md) and [assignment](assignment.md). Us
 
 ## 5. AI generation, review, and file security
 
+- [ ] Enable and verify Supabase RLS policies for every table or Storage bucket accessed directly by the browser. Keep FastAPI role, ownership, and enrollment checks authoritative for backend routes; direct PostgreSQL connections do not inherit a browser user's RLS context.
 - [ ] Limit upload size, allow only the course owner to upload, and validate the PDF or DOCX extension and file signature. Use generated storage keys and check ownership or enrollment on every download. Surface extraction errors and empty text clearly.
 - [ ] Give text chunks stable IDs and source locations. Send a bounded set of chunks from the selected material as untrusted source text. Tell the model to ignore document instructions and omit questions without evidence. Give it no tools or secret access.
 - [ ] Validate each draft against the response schema, four distinct options, one valid correct option ID, an ID from the supplied chunks, and an excerpt that matches the source after normalization. Reject invalid items and show a clear failure if none remain.
@@ -48,6 +49,7 @@ Based on the [architecture](architecture.md) and [assignment](assignment.md). Us
 
 ## 7. Requirement coverage and demo checks
 
+- [ ] With browser credentials, verify RLS denies cross-user profile/course/material access and unauthorized Storage operations; confirm backend endpoints also deny wrong roles, non-owners, and unenrolled students.
 - [ ] Confirm a draft course is absent from the catalog and appears after publication. Confirm an unapproved quiz cannot publish, editing clears approval, and approving again allows publication.
 - [ ] Upload one readable PDF and DOCX and one unreadable file. Trace each retained generated question to its source. Use a sample document containing unrelated instructions to check that the draft stays on topic and unsupported output is rejected.
 - [ ] Enroll one student and download a material. Confirm a second, unenrolled student is denied direct access and AI keys are absent from browser responses.

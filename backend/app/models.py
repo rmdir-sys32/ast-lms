@@ -73,6 +73,7 @@ class Material(SQLModel, table=True):
         default=ExtractionState.pending,
         sa_type=postgres_enum(ExtractionState, "extractionstate"),
     )
+    extraction_error: str | None = None
     created_at: datetime = Field(default_factory=utc_now)
 
 
