@@ -125,7 +125,8 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
     try {
       const attempt = await startQuizAttempt(quiz.id);
       if (attempt.status === "submitted") {
-        setActiveAttempt(null);
+        setActiveAttempt(attempt);
+        setAnswers({});
         setResult({
           id: attempt.id,
           status: "submitted",

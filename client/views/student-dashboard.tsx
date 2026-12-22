@@ -310,6 +310,16 @@ function QuizAttempt({
           </div>
           <Button variant="outline" onPress={onClose}><HugeiconsIcon icon={Cancel01Icon} aria-hidden="true" />Close</Button>
         </div>
+        <ol className="mt-5 divide-y divide-[#e7edf7]">
+          {attempt.questions.map((question, index) => (
+            <li key={question.id} className="py-4">
+              <p className="font-medium">{index + 1}. {question.prompt}</p>
+              <ol className="mt-2 list-inside list-[upper-alpha] space-y-1 text-sm text-[#505b70]">
+                {question.options.map((option) => <li key={option.id}>{option.text}</li>)}
+              </ol>
+            </li>
+          ))}
+        </ol>
       </section>
     );
   }
