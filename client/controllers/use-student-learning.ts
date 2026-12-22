@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import {
+  getQuizAttempt,
   downloadMaterial,
   enrollInCourse,
   listCourseProgress,
@@ -18,7 +19,7 @@ import {
   type Quiz,
 } from "@/models/student-client";
 
-export function useStudentLearning(courseId?: string, section: "materials" | "quizzes" = "materials") {
+export function useStudentLearning(studentId: string, courseId?: string, section: "materials" | "quizzes" = "materials") {
   const [contentLoading, setContentLoading] = useState(false);
   const [courses, setCourses] = useState<Course[]>([]);
   const [progress, setProgress] = useState<CourseProgress[]>([]);
@@ -34,7 +35,16 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
   const [quizzes, setQuizzes] = useState<Record<string, Quiz[]>>({});
   const [activeAttempt, setActiveAttempt] = useState<Attempt | null>(null);
   const [answers, setAnswers] = useState<Record<string, string>>({});
-  const [result, setResult] = useState<AttemptResult | null>(null);
+  const [scores, setScores] = useState<Record<string, Pick<AttemptResult, "score" | "total_questions">>>({});
+  const [attemptQuizId, setAttemptQuizId] = useState("");
+  const [submittedQuizId, setSubmittedQuizId] = useState("");
+
+  function recordScore(id: string, attempt: Attempt | AttemptResult) {
+    const { score, total_questions } = attempt;
+    if (attempt.status === "submitted" && score !== null && total_questions && total_questions > 0) {
+      setScores(current => ({ ...current, [id]: { score, total_questions } }));
+    }
+  }
 
   const refresh = useCallback(async () => {
     const [courseResult, progressResult] = await Promise.allSettled([
@@ -78,6 +88,17 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
           if (active) { setMaterials((current) => ({ ...current, [courseId]: rows })); setMaterialsCourseId(courseId); }
         } else {
           const rows = await listCourseQuizzes(courseId);
+          if (!active) return;
+          for (const quiz of rows) {
+            try {
+              const id = localStorage.getItem(`ast-quiz:${studentId}:${quiz.id}`);
+              if (id && /^[0-9a-f-]{36}$/i.test(id)) {
+                void getQuizAttempt(id).then(attempt => {
+                  if (active) recordScore(quiz.id, attempt);
+                }).catch(() => { /* Reopening the quiz retries the lookup. */ });
+              }
+            } catch { break; }
+          }
           if (active) { setQuizzes((current) => ({ ...current, [courseId]: rows })); setQuizCourseId(courseId); }
         }
       } catch (cause) {
@@ -85,7 +106,7 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
       } finally { if (active) setContentLoading(false); }
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [courseId, section, loading, progress]);
+  }, [courseId, section, loading, progress, studentId]);
 
   function setJoiningKey(courseId: string, value: string) {
     setJoiningKeys((current) => ({ ...current, [courseId]: value }));
@@ -121,18 +142,16 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
   async function handleStartQuiz(quiz: Quiz) {
     setBusyKey(`attempt:${quiz.id}`);
     setError("");
-    setResult(null);
+    setSubmittedQuizId("");
     try {
       const attempt = await startQuizAttempt(quiz.id);
+      setAttemptQuizId(quiz.id);
+      try { localStorage.setItem(`ast-quiz:${studentId}:${quiz.id}`, attempt.id); }
+      catch { /* Scores remain available in memory when storage is blocked. */ }
       if (attempt.status === "submitted") {
         setActiveAttempt(attempt);
         setAnswers({});
-        setResult({
-          id: attempt.id,
-          status: "submitted",
-          score: attempt.score ?? 0,
-          total_questions: attempt.total_questions ?? attempt.questions.length,
-        });
+        recordScore(quiz.id, attempt);
         return;
       }
       setActiveAttempt(attempt);
@@ -166,7 +185,8 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
         activeAttempt.id,
         Object.entries(answers).map(([question_id, selected_option_id]) => ({ question_id, selected_option_id })),
       );
-      setResult(saved);
+      recordScore(attemptQuizId, saved);
+      setSubmittedQuizId(attemptQuizId);
       setActiveAttempt(null);
       sessionStorage.removeItem(`ast-attempt:${saved.id}`);
       await refresh();
@@ -214,7 +234,8 @@ export function useStudentLearning(courseId?: string, section: "materials" | "qu
     quizzes,
     activeAttempt,
     answers,
-    result,
+    scores,
+    submittedQuizId,
     handleEnroll,
     setJoiningKey,
     handleStartQuiz,

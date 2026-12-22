@@ -20,6 +20,7 @@ export type AttemptQuestion = {
   id: string;
   prompt: string;
   options: { id: string; text: string }[];
+  selected_option_id?: string | null;
 };
 
 export type Attempt = {

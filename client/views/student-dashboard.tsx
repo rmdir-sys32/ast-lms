@@ -28,19 +28,19 @@ export function StudentDashboard({
   courseId?: string;
 }) {
   const quizzesTab = useSearchParams().get("tab") === "quizzes";
-  const learning = useStudentLearning(courseId, quizzesTab ? "quizzes" : "materials");
+  const learning = useStudentLearning(profile.id, courseId, quizzesTab ? "quizzes" : "materials");
   const enrolled = useMemo(() => new Map(learning.progress.map((item) => [item.course_id, item])), [learning.progress]);
   const enrolledCourses = learning.courses.filter((course) => enrolled.has(course.id) && (!courseId || course.id === courseId));
   const availableCourses = learning.courses.filter((course) => !enrolled.has(course.id));
 
   useEffect(() => {
     if (courseId && !quizzesTab) return;
-    const targetId = learning.activeAttempt ? "active-quiz-attempt" : learning.result ? "quiz-result-heading" : null;
+    const targetId = learning.activeAttempt ? "active-quiz-attempt" : learning.submittedQuizId ? `score-${learning.submittedQuizId}` : null;
     if (!targetId) return;
     const target = document.getElementById(targetId);
     target?.scrollIntoView({ behavior: "smooth", block: "start" });
     target?.focus({ preventScroll: true });
-  }, [learning.activeAttempt, learning.result, courseId, quizzesTab]);
+  }, [learning.activeAttempt, learning.submittedQuizId, courseId, quizzesTab, learning.quizCourseId]);
 
   return (
     <main className="min-h-svh bg-[#f4f7ff] text-[#17223a]">
@@ -80,21 +80,6 @@ export function StudentDashboard({
         </nav>}
 
         <div hidden={!!courseId && !quizzesTab} className={courseId && !quizzesTab ? "hidden" : "contents"}>
-        {learning.result && (
-          <section aria-labelledby="quiz-result-heading" className="scroll-mt-4 rounded-[15px] border border-[#d8e1f0] bg-white p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-3">
-                <HugeiconsIcon icon={CheckmarkCircle02Icon} className="size-6 text-[#17633d]" aria-hidden="true" />
-                <div>
-                  <h2 id="quiz-result-heading" tabIndex={-1} className="font-semibold">Quiz submitted</h2>
-
-                </div>
-              </div>
-              <p className="text-lg font-semibold tabular-nums">{learning.result.score} / {learning.result.total_questions}</p>
-            </div>
-          </section>
-        )}
-
         {learning.activeAttempt && (
           <QuizAttempt
             attempt={learning.activeAttempt}
@@ -194,14 +179,17 @@ export function StudentDashboard({
                         ) : (
                           <ul className="mt-2 divide-y divide-[#e7edf7]">
                             {learning.quizzes[course.id].map((quiz) => (
-                              <li key={quiz.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                              <li key={quiz.id} id={`score-${quiz.id}`} tabIndex={-1} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 py-4 sm:grid-cols-[minmax(0,1fr)_12rem_auto]">
                                 <div>
-                                  <p className="font-medium">{quiz.title}</p>
+                                  <p className="font-medium wrap-anywhere">{quiz.title}</p>
                                   <p className="mt-1 text-sm text-[#505b70]">{Math.ceil(quiz.duration_seconds / 60)} minute{quiz.duration_seconds >= 120 ? "s" : ""}</p>
+                                </div>
+                                <div className="col-span-2 row-start-2 text-sm tabular-nums sm:col-span-1 sm:row-auto">
+                                  {learning.scores[quiz.id] && <QuizScore {...learning.scores[quiz.id]} title={quiz.title} />}
                                 </div>
                                 <Button size="sm" className="bg-[#1a5bfa] text-white hover:bg-[#1549ce]" isDisabled={learning.busyKey === `attempt:${quiz.id}`} onPress={() => void learning.handleStartQuiz(quiz)}>
                                   <HugeiconsIcon icon={Rocket01Icon} aria-hidden="true" />
-                                  {learning.busyKey === `attempt:${quiz.id}` ? "Opening…" : "Start quiz"}
+                                  {learning.busyKey === `attempt:${quiz.id}` ? "Opening…" : learning.scores[quiz.id] ? "Review quiz" : "Start quiz"}
                                 </Button>
                               </li>
                             ))}
@@ -315,7 +303,7 @@ function QuizAttempt({
             <li key={question.id} className="py-4">
               <p className="font-medium">{index + 1}. {question.prompt}</p>
               <ol className="mt-2 list-inside list-[upper-alpha] space-y-1 text-sm text-[#505b70]">
-                {question.options.map((option) => <li key={option.id}>{option.text}</li>)}
+                {question.options.map((option) => <li key={option.id} className={question.selected_option_id === option.id ? "font-semibold text-[#123b9f]" : ""}>{option.text}{question.selected_option_id === option.id ? " — Your answer" : ""}</li>)}
               </ol>
             </li>
           ))}
@@ -371,5 +359,21 @@ function QuizAttempt({
         </div>
       </form>
     </section>
+  );
+}
+
+function QuizScore({ title, score, total_questions: total }: { title: string; score: number; total_questions: number }) {
+  const percent = Math.round(100 * score / total);
+  return (
+    <>
+      <div className="mb-1 flex justify-between gap-2">
+        <span>Score <strong>{score} / {total}</strong></span>
+        <span>{percent}%</span>
+      </div>
+      <div role="meter" aria-label={`${title} score`} aria-valuemin={0} aria-valuemax={total} aria-valuenow={score}
+        className="h-2 overflow-hidden rounded-full bg-[#e8efff]">
+        <div className="h-full rounded-full bg-[#1a5bfa]" style={{ width: `${percent}%` }} />
+      </div>
+    </>
   );
 }

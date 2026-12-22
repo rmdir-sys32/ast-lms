@@ -200,3 +200,5 @@ BE: [verified] Existing FastAPI process on port 8000 was not restarted. With cur
 FE: [next] Rechecked instructor quiz UI: no Delete quiz action found. Add it to saved drafts and published quizzes, confirm that attempts and scores will be removed, call DELETE /api/quizzes/{quiz_id}, and refresh the list after success.
 FE: [verified] Instructor quizzes now appear in separate Unapproved Quizzes and Approved Quizzes tables with status, time limit, review, and per-quiz delete confirmation; TypeScript, targeted ESLint, production build, and Impeccable detector pass.
 FE: [verified] Playwright shows separate quiz tables and per-row delete actions; delete confirmation opens with permanent-loss warning and Cancel closes without deleting. React Aria column count issue fixed; 12 drafts and 3 published rendered.
+FE: [done] Replaced standalone submission banner with quiz row marks, percentage and meter. Browser remembers student-specific attempt IDs for server score retrieval. TypeScript and ESLint passed.
+BE: [next] Include student-owned attempt summaries in quiz listings for older scores and cross-device access without starting quizzes.
