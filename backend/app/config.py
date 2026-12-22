@@ -18,7 +18,7 @@ class Settings(BaseSettings):
 
     openrouter_api_key: str | None = None
     openrouter_base_url: str = "https://openrouter.ai"
-    default_quiz_model: str = "openrouter/free"
+    default_quiz_model: str = "nvidia/nemotron-3.5-super-vl:free"
     fallback_models: str = ""
     app_url: str = "http://localhost:3000"
     app_name: str = "AST LMS"

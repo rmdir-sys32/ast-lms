@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { generateQuizFromUpload, generateQuizFromMaterial, type QuizDifficulty } from "@/models/quiz-generation-client";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { generateQuizFromUpload, generateQuizFromMaterial, setGeneratedQuizDuration, type QuizDifficulty } from "@/models/quiz-generation-client";
 import {
   deleteMaterial as removeMaterial,
   downloadMaterial as fetchMaterial,
@@ -23,16 +23,21 @@ export function useCourseMaterials(courseId: string, onQuizGenerated?: () => voi
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState("");
   const [generateOnUpload, setGenerateOnUpload] = useState(false);
-  const [questionCount, setQuestionCount] = useState(5);
+  const [questionCount, setQuestionCount] = useState<number | "">(5);
   const [difficulty, setDifficulty] = useState<QuizDifficulty>("medium");
   const [uploadOpen, setUploadOpen] = useState(false);
   const [generationMaterial, setGenerationMaterial] = useState<Material | null>(null);
+  const [durationMinutes, setDurationMinutes] = useState<number | "">(10);
+  const savedQuizId = useRef<string | null>(null);
+  const generationKey = useRef<string | null>(null);
 
   function openUpload() {
+    generationKey.current = null; savedQuizId.current = null;
     setGenerationMaterial(null); setGenerateOnUpload(false); setError(""); setMessage(""); setUploadOpen(true);
   }
 
   function openGeneration(material: Material) {
+    generationKey.current = null; savedQuizId.current = null;
     setGenerationMaterial(material); setGenerateOnUpload(true); setError(""); setMessage(""); setUploadOpen(true);
   }
 
@@ -70,9 +75,13 @@ export function useCourseMaterials(courseId: string, onQuizGenerated?: () => voi
       setError("Choose a PDF or DOCX file.");
       return;
     }
-    if (generateOnUpload && (!Number.isInteger(questionCount) || questionCount < 1 || questionCount > 20)) {
+    if (generateOnUpload && (typeof questionCount !== "number" || !Number.isInteger(questionCount) || questionCount < 1 || questionCount > 20)) {
       setError("Choose between 1 and 20 questions.");
       return;
+    }
+
+    if (generateOnUpload && (typeof durationMinutes !== "number" || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 240)) {
+      setError("Choose a time limit between 1 and 240 minutes."); return;
     }
 
     setBusy(true);
@@ -80,11 +89,22 @@ export function useCourseMaterials(courseId: string, onQuizGenerated?: () => voi
     setMessage("");
     try {
       if (generateOnUpload) {
-        if (generationMaterial) {
-          await generateQuizFromMaterial(courseId, generationMaterial.id, questionCount, difficulty);
-        } else if (file instanceof File) {
-          await generateQuizFromUpload(courseId, file, questionCount, difficulty);
+        const validQuestionCount = questionCount as number;
+        const validDurationMinutes = durationMinutes as number;
+        if (!savedQuizId.current) {
+          generationKey.current ??= crypto.randomUUID();
+          const quiz = generationMaterial
+            ? await generateQuizFromMaterial(courseId, generationMaterial.id, validQuestionCount, difficulty, generationKey.current)
+            : file instanceof File ? await generateQuizFromUpload(courseId, file, validQuestionCount, difficulty, generationKey.current) : null;
+          if (!quiz) throw new Error("Choose a source document.");
+          savedQuizId.current = quiz.quiz_id;
         }
+        try { await setGeneratedQuizDuration(savedQuizId.current, validDurationMinutes * 60); }
+        catch (cause) {
+          throw new Error(`Quiz draft ${savedQuizId.current} was saved, but its time limit was not: ${cause instanceof Error ? cause.message : "Request failed."} Retry this dialog to save the duration without generating another quiz.`);
+        }
+        savedQuizId.current = null;
+        generationKey.current = null;
         onQuizGenerated?.();
         formElement.reset();
         setUploadOpen(false);
@@ -196,6 +216,7 @@ export function useCourseMaterials(courseId: string, onQuizGenerated?: () => voi
     difficulty, setDifficulty,
     uploadOpen, setUploadOpen,
     generationMaterial, openUpload, openGeneration,
+    durationMinutes, setDurationMinutes,
     materials,
     loading,
     busy,

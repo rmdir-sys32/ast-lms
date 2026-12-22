@@ -119,6 +119,28 @@ class Quiz(SQLModel, table=True):
     created_at: datetime = Field(default_factory=utc_now)
 
 
+class QuizGeneration(SQLModel, table=True):
+    """Persisted provider output and retry response for quiz generation."""
+
+    id: UUID = Field(default_factory=uuid4, primary_key=True)
+    user_id: UUID = Field(index=True)
+    course_id: UUID = Field(index=True)
+    material_id: UUID | None = Field(default=None, index=True)
+    quiz_id: UUID | None = Field(default=None, index=True)
+    request_key: str | None = Field(default=None, max_length=128)
+    request_fingerprint: str = Field(max_length=64, index=True)
+    provider_model: str
+    status: str = "pending"
+    raw_content: str | None = Field(default=None, sa_type=Text)
+    finish_reason: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    response_payload: str | None = Field(default=None, sa_type=Text)
+    error_detail: str | None = None
+    created_at: datetime = Field(default_factory=utc_now)
+    __table_args__ = (UniqueConstraint("user_id", "request_key"),)
+
+
 class Question(SQLModel, table=True):
     id: UUID = Field(default_factory=uuid4, primary_key=True)
     quiz_id: UUID = Field(foreign_key="quiz.id", index=True)

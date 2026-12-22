@@ -237,3 +237,14 @@ The LMS serves instructors and students through Next.js, FastAPI, and Supabase. 
 **How does an instructor get the Members tab data?** Send an authenticated GET to /api/courses/{course_id}/members. The instructor role and course ownership are checked before one joined query returns active enrollment rows and display names. The response contains count and members. Each member has student_id, display_name, and enrolled_at, which is the original enrollment time. Leaving hides the row and rejoining makes it visible again. The API omits emails and credentials.
 
 Audit limits include no clean Supabase bootstrap, real concurrent writes, authenticated destructive workflow, provider load test, or exhaustive review of generated UI components.
+## Recent quiz completion and deletion behavior
+
+**What happened when the dynamic free model returned no content?** The `openrouter/free` router selected a provider response with an empty message, so strict quiz validation rejected it. The uploaded material remained saved and older quizzes were untouched. The example and runtime default now select the explicit free model `nvidia/nemotron-3.5-super-vl:free`. A direct provider probe returned valid JSON text at zero cost, and the actual instructor UI generation request returned HTTP 200 with `application/json` and saved a new draft. Free providers can still be unavailable or rate-limited.
+
+**How can an instructor delete a saved quiz?** `DELETE /api/quizzes/{quiz_id}` first resolves and locks the quiz through its parent course, then checks instructor ownership. It removes answers, attempts, questions, and the quiz in one database transaction. The course material and source chunks remain available. A different instructor or student cannot delete it; missing and non-owned quiz IDs return 404. Deleting a quiz permanently removes its student attempt history and scores.
+
+**What was verified end to end?** A PDF was uploaded and text extracted, a new quiz was generated with the explicit free model, both questions were reviewed and approved, and the quiz was published. An enrolled student completed it and saw a 2/2 score. A later result reload was previously verified. A separate retry through `openrouter/free` returned an empty response; that is recorded as an upstream limitation rather than hidden by a paid fallback.
+
+### Quiz generation shows Internal Server Error
+
+The stored PDF had extracted text. OpenRouter's latest recorded reply reached its completion limit before returning quiz text, so FastAPI had no valid quiz to save. The Nemotron completion allowance was raised to 8,192 tokens. A separate failure can occur when the Next.js rewrite reaches its 30-second timeout before FastAPI responds. A retry with the same Idempotency-Key can recover a completed result without generating another quiz.

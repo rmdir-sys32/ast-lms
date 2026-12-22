@@ -1,11 +1,11 @@
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlmodel import Session, select
+from sqlmodel import Session, delete, select
 
 from app.auth import Principal, current_user, require_role
 from app.database import get_session
-from app.models import Course, Enrollment, Material, MaterialChunk, Question, Quiz, Role, PublishState
+from app.models import Answer, Attempt, Course, Enrollment, Material, MaterialChunk, Question, Quiz, QuizGeneration, Role, PublishState
 from app.services.course_access import can_read_course
 from app.services.quiz_rules import validate_quiz_publish, validate_source_excerpt
 from app.views.quiz import (
@@ -107,6 +107,25 @@ def update_quiz(
     session.commit()
     session.refresh(quiz)
     return quiz
+
+
+@router.delete("/api/quizzes/{quiz_id}", status_code=204)
+def delete_quiz(
+    quiz_id: UUID,
+    user: Principal = Depends(require_role(Role.instructor)),
+    session: Session = Depends(get_session),
+):
+    quiz = owned_quiz(quiz_id, user, session, lock=True)
+    attempts = select(Attempt.id).where(Attempt.quiz_id == quiz_id)
+    questions = select(Question.id).where(Question.quiz_id == quiz_id)
+    session.exec(delete(Answer).where(
+        Answer.attempt_id.in_(attempts) | Answer.question_id.in_(questions)
+    ))
+    session.exec(delete(Attempt).where(Attempt.quiz_id == quiz_id))
+    session.exec(delete(Question).where(Question.quiz_id == quiz_id))
+    session.exec(delete(QuizGeneration).where(QuizGeneration.quiz_id == quiz_id))
+    session.delete(quiz)
+    session.commit()
 
 
 @router.patch("/api/quizzes/{quiz_id}/publish", response_model=QuizView)

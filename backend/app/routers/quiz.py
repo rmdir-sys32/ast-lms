@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Request, UploadFile
 from sqlmodel import Session
 
 from app.auth import Principal, require_role
@@ -24,6 +24,7 @@ async def generate_quiz_endpoint(
     num_questions: int = Form(default=5, ge=1, le=20),
     difficulty: Literal["easy", "medium", "hard"] = Form(default="medium"),
     model: str | None = Form(default=None, max_length=200),
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key", min_length=8, max_length=128),
     user: Principal = Depends(require_role(Role.instructor)),
     session: Session = Depends(get_session),
 ):
@@ -53,4 +54,5 @@ async def generate_quiz_endpoint(
         difficulty=difficulty,
         model=model,
         material_id=material_id,
+        request_key=idempotency_key.strip() if idempotency_key else None,
     )

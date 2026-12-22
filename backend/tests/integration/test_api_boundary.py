@@ -11,7 +11,7 @@ from app.config import settings
 from app.auth import Principal
 from app.database import get_session
 from app.main import app
-from app.models import Answer, Attempt, AttemptState, Course, Enrollment, PublishState, Question, Quiz, Role
+from app.models import Answer, Attempt, AttemptState, Course, Enrollment, PublishState, Question, Quiz, QuizGeneration, Role
 from app.schemas.quiz import GeneratedQuizResponse, QuizResponse
 from app.models import Material, MaterialChunk
 
@@ -275,11 +275,11 @@ class ApiBoundaryTests(unittest.IsolatedAsyncioTestCase):
             patch("app.auth.engine", object()),
             patch("app.auth.Session"),
             patch("app.auth.resolve_principal", return_value=instructor),
-            patch("app.routers.quiz.generate_quiz_from_document", new=AsyncMock(return_value=quiz)),
+            patch("app.routers.quiz.generate_quiz_from_document", new=AsyncMock(return_value=quiz)) as generate,
         ):
             response = await self.client.post(
                 "/api/v1/quizzes/generate",
-                headers={"Authorization": "Bearer test-token"},
+                headers={"Authorization": "Bearer test-token", "Idempotency-Key": "request-key-123"},
                 data={"course_id": str(uuid4()), "num_questions": "1", "difficulty": "medium", "model": "custom/model"},
                 files={"file": ("lesson.txt", b"DNA source text", "text/plain")},
             )
@@ -287,6 +287,7 @@ class ApiBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["topic"], "Biology")
         self.assertNotIn("correct_option_id", response.json()["questions"][0])
+        self.assertEqual(generate.await_args.kwargs["request_key"], "request-key-123")
 
     async def test_ai_generation_persists_source_to_owned_course(self):
         instructor = Principal(uuid4(), Role.instructor, "Instructor")
@@ -339,14 +340,14 @@ class ApiBoundaryTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(persist.call_args.kwargs["course_id"], course_id)
         self.assertEqual(persist.call_args.kwargs["content"], b"Biology source")
         self.assertEqual(persist.call_args.kwargs["token"], "test-token")
-        saved_quiz = self.session.add.call_args_list[0].args[0]
+        saved_quiz = next(call.args[0] for call in self.session.add.call_args_list if isinstance(call.args[0], Quiz))
         saved_question = self.session.add_all.call_args_list[0].args[0][0]
         self.assertEqual(response.json()["quiz_id"], str(saved_quiz.id))
         self.assertEqual(response.json()["material_id"], str(material.id))
         self.assertEqual(saved_question.quiz_id, saved_quiz.id)
         self.assertEqual(saved_question.source_chunk_id, chunk.id)
         self.assertFalse(saved_question.approved)
-        self.assertEqual(self.session.add.call_count, 2)
+        self.assertTrue(any(isinstance(call.args[0], QuizGeneration) for call in self.session.add.call_args_list))
         self.session.delete.assert_not_called()
 
     async def test_generated_evidence_must_match_material_before_quiz_is_saved(self):
@@ -379,7 +380,7 @@ class ApiBoundaryTests(unittest.IsolatedAsyncioTestCase):
                     course_id, "", b"", "token", instructor, self.session, 1, "easy", None, material.id
                 )
         self.assertEqual(invalid_evidence.exception.status_code, 502)
-        self.session.add.assert_not_called()
+        self.assertFalse(any(isinstance(call.args[0], Quiz) for call in self.session.add.call_args_list))
 
     async def test_openrouter_failure_maps_to_502_without_touching_existing_quiz(self):
         from app.controllers.quiz_generation import generate_quiz_from_document
@@ -402,8 +403,155 @@ class ApiBoundaryTests(unittest.IsolatedAsyncioTestCase):
                 )
         self.assertEqual(provider_failure.exception.status_code, 502)
         self.assertEqual(old_quiz.title, "Existing")
-        self.session.add.assert_not_called()
+        self.assertFalse(any(isinstance(call.args[0], Quiz) for call in self.session.add.call_args_list))
         self.session.delete.assert_not_called()
+
+    async def test_generation_retry_reuses_stored_provider_response_and_quiz(self):
+        from app.controllers.quiz_generation import generate_quiz_from_document
+        from app.services.quiz_generator import QuizCompletion
+
+        instructor = Principal(uuid4(), Role.instructor, "Instructor")
+        course_id = uuid4()
+        course = Course(id=course_id, owner_id=instructor.id, title="Trees")
+        material = Material(course_id=course_id, original_filename="lesson.txt", storage_key="lesson.txt")
+        chunk = MaterialChunk(material_id=material.id, ordinal=0, text="Mitochondria produce ATP.")
+        quiz_data = {
+            "topic": "Biology",
+            "questions": [{
+                "question": "What produces ATP?",
+                "options": ["Mitochondria", "Ribosome", "Nucleus", "Cell wall"],
+                "correct_option_index": 0,
+                "explanation": "The source says mitochondria produce ATP.",
+                "source_excerpt": "Mitochondria produce ATP.",
+                "difficulty": "easy",
+            }],
+        }
+        parsed_quiz = QuizResponse.model_validate(quiz_data)
+        raw_content = parsed_quiz.model_dump_json()
+        generation_rows = []
+
+        def capture_add(value):
+            if isinstance(value, QuizGeneration):
+                generation_rows.append(value)
+
+        def query_result(*, rows=None, first=None):
+            result = Mock()
+            result.all.return_value = rows or []
+            result.first.return_value = first
+            return result
+
+        self.session.get.side_effect = [course, material, course, material, course, material]
+        self.session.exec.side_effect = [
+            query_result(rows=[chunk]), query_result(first=None),
+            query_result(rows=[chunk]), query_result(first=generation_rows[0] if generation_rows else None),
+        ]
+        self.session.add.side_effect = capture_add
+
+        async def fake_generate(*args, on_response=None, **kwargs):
+            on_response(QuizCompletion(
+                model="nvidia/nemotron-3.5-super-vl:free",
+                content=raw_content,
+                finish_reason="stop",
+                prompt_tokens=100,
+                completion_tokens=200,
+            ))
+            return parsed_quiz
+
+        with patch("app.controllers.quiz_generation.settings.openrouter_api_key", "test-key"), patch(
+            "app.controllers.quiz_generation.generate_quiz", new=AsyncMock(side_effect=fake_generate)
+        ) as provider:
+            first = await generate_quiz_from_document(
+                course_id, "", b"", "token", instructor, self.session, 1, "easy", None,
+                material.id, "retry-key-123",
+            )
+            self.session.exec.side_effect = [
+                query_result(rows=[chunk]), query_result(first=generation_rows[0]),
+            ]
+            second = await generate_quiz_from_document(
+                course_id, "", b"", "token", instructor, self.session, 1, "easy", None,
+                material.id, "retry-key-123",
+            )
+            self.session.exec.side_effect = [
+                query_result(rows=[chunk]), query_result(first=generation_rows[0]),
+            ]
+            with self.assertRaises(HTTPException) as conflict:
+                await generate_quiz_from_document(
+                    course_id, "", b"", "token", instructor, self.session, 2, "easy", None,
+                    material.id, "retry-key-123",
+                )
+
+        self.assertEqual(first.quiz_id, second.quiz_id)
+        self.assertEqual(first.model_dump_json(), second.model_dump_json())
+        self.assertEqual(provider.await_count, 1)
+        self.assertEqual(generation_rows[0].raw_content, raw_content)
+        self.assertEqual(generation_rows[0].status, "complete")
+        self.assertEqual(generation_rows[0].prompt_tokens, 100)
+        self.assertEqual(conflict.exception.status_code, 409)
+
+    async def test_quiz_delete_owner_removes_dependent_answers_attempts_questions_and_quiz(self):
+        instructor = Principal(uuid4(), Role.instructor, "Instructor")
+        course = Course(owner_id=instructor.id, title="Course")
+        quiz = Quiz(course_id=course.id, title="Quiz", duration_seconds=300)
+        self.session.get.side_effect = [quiz, course]
+        with (
+            patch("app.auth.engine", object()),
+            patch("app.auth.Session"),
+            patch("app.auth.resolve_principal", return_value=instructor),
+        ):
+            response = await self.client.delete(
+                f"/api/quizzes/{quiz.id}", headers={"Authorization": "Bearer test-token"}
+            )
+
+        self.assertEqual(response.status_code, 204)
+        self.assertEqual(self.session.exec.call_count, 4)
+        statements = [str(call.args[0]).lower() for call in self.session.exec.call_args_list]
+        self.assertIn("delete from answer", statements[0])
+        self.assertIn("delete from attempt", statements[1])
+        self.assertIn("delete from question", statements[2])
+        self.assertIn("delete from quizgeneration", statements[3])
+        self.session.delete.assert_called_once_with(quiz)
+        self.session.commit.assert_called_once()
+
+    async def test_quiz_delete_denies_non_owner_and_student_without_deletes(self):
+        owner = Principal(uuid4(), Role.instructor, "Owner")
+        other_instructor = Principal(uuid4(), Role.instructor, "Other")
+        course = Course(owner_id=owner.id, title="Course")
+        quiz = Quiz(course_id=course.id, title="Quiz", duration_seconds=300)
+        self.session.get.side_effect = [quiz, course]
+        with (
+            patch("app.auth.engine", object()),
+            patch("app.auth.Session"),
+            patch("app.auth.resolve_principal", side_effect=[other_instructor, Principal(uuid4(), Role.student, "Student")]),
+        ):
+            non_owner = await self.client.delete(
+                f"/api/quizzes/{quiz.id}", headers={"Authorization": "Bearer test-token"}
+            )
+            student = await self.client.delete(
+                f"/api/quizzes/{quiz.id}", headers={"Authorization": "Bearer test-token"}
+            )
+
+        self.assertEqual(non_owner.status_code, 404)
+        self.assertEqual(student.status_code, 403)
+        self.session.exec.assert_not_called()
+        self.session.delete.assert_not_called()
+        self.session.commit.assert_not_called()
+
+    async def test_quiz_delete_unknown_id_returns_404_without_deletes(self):
+        instructor = Principal(uuid4(), Role.instructor, "Instructor")
+        self.session.get.return_value = None
+        with (
+            patch("app.auth.engine", object()),
+            patch("app.auth.Session"),
+            patch("app.auth.resolve_principal", return_value=instructor),
+        ):
+            response = await self.client.delete(
+                f"/api/quizzes/{uuid4()}", headers={"Authorization": "Bearer test-token"}
+            )
+
+        self.assertEqual(response.status_code, 404)
+        self.session.exec.assert_not_called()
+        self.session.delete.assert_not_called()
+        self.session.commit.assert_not_called()
 
     async def test_ai_generation_rejects_unsupported_files_and_missing_key(self):
         instructor = Principal(uuid4(), Role.instructor, "Instructor")

@@ -1,7 +1,8 @@
 import asyncio
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
 
 from openai import AsyncOpenAI, OpenAIError, RateLimitError
 from pydantic import ValidationError
@@ -17,6 +18,15 @@ class QuizGenerationError(RuntimeError):
 
 class QuizModelPolicyError(ValueError):
     pass
+
+
+@dataclass(frozen=True)
+class QuizCompletion:
+    model: str
+    content: str | None
+    finish_reason: str | None
+    prompt_tokens: int | None
+    completion_tokens: int | None
 
 
 def parse_quiz_response(content: str) -> QuizResponse:
@@ -76,6 +86,7 @@ async def generate_quiz(
     difficulty: str,
     model: str | None = None,
     config: Settings = settings,
+    on_response: Callable[[QuizCompletion], None] | None = None,
 ) -> QuizResponse:
     selected_model = (model or config.default_quiz_model).strip()
     if not is_free_quiz_model(selected_model):
@@ -87,6 +98,13 @@ async def generate_quiz(
     extra_body: dict[str, object] = {
         "provider": {"require_parameters": True},
     }
+    max_tokens = min(8192, max(4096, 512 + num_questions * 400))
+    if selected_model.startswith("nvidia/nemotron-3.5-super-vl"):
+        max_tokens = 8192
+        extra_body["provider"] = {
+            "require_parameters": True,
+            "options": {"nvidia": {"reasoning_budget": 512}},
+        }
     fallbacks = config.fallback_model_list
     if fallbacks:
         extra_body["models"] = list(dict.fromkeys([selected_model, *fallbacks]))
@@ -129,7 +147,7 @@ async def generate_quiz(
                         model=selected_model,
                         messages=messages,
                         response_format=response_format,
-                        max_tokens=min(8192, max(1024, 512 + num_questions * 400)),
+                        max_tokens=max_tokens,
                         extra_body=extra_body,
                     )
                     break
@@ -140,8 +158,30 @@ async def generate_quiz(
     except OpenAIError as exc:
         raise QuizGenerationError("OpenRouter could not complete the quiz request.") from exc
 
-    content = completion.choices[0].message.content if completion and completion.choices else None
-    if not isinstance(content, str) or not content.strip():
+    choice = completion.choices[0] if completion and completion.choices else None
+    message = choice.message if choice else None
+    content = message.content if message and isinstance(message.content, str) else None
+    completion_result = QuizCompletion(
+        model=getattr(completion, "model", selected_model) if completion else selected_model,
+        content=content,
+        finish_reason=getattr(choice, "finish_reason", None) if choice else None,
+        prompt_tokens=getattr(getattr(completion, "usage", None), "prompt_tokens", None),
+        completion_tokens=getattr(getattr(completion, "usage", None), "completion_tokens", None),
+    )
+    if on_response:
+        on_response(completion_result)
+    return validate_quiz_content(completion_result, num_questions, difficulty)
+
+
+def validate_quiz_content(
+    completion: QuizCompletion,
+    num_questions: int,
+    difficulty: str,
+) -> QuizResponse:
+    content = completion.content
+    if not content or not content.strip():
+        if completion.finish_reason == "length":
+            raise QuizGenerationError("OpenRouter exhausted its completion token budget before returning quiz text.")
         raise QuizGenerationError("OpenRouter returned an empty quiz response.")
     result = parse_quiz_response(content)
     if len(result.questions) != num_questions:

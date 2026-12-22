@@ -15,20 +15,24 @@ export type GeneratedQuiz = {
   }[];
 };
 
-export function generateQuizFromUpload(courseId: string, file: File, count: number, difficulty: QuizDifficulty) {
+export function generateQuizFromUpload(courseId: string, file: File, count: number, difficulty: QuizDifficulty, key: string) {
   const body = new FormData();
   body.set("course_id", courseId);
   body.set("file", file);
   body.set("num_questions", String(count));
   body.set("difficulty", difficulty);
-  return request<GeneratedQuiz>("/api/v1/quizzes/generate", { method: "POST", body });
+  return request<GeneratedQuiz>("/api/v1/quizzes/generate", { method: "POST", body, headers: { "Idempotency-Key": key } });
 }
 
-export function generateQuizFromMaterial(courseId: string, materialId: string, count: number, difficulty: QuizDifficulty) {
+export function generateQuizFromMaterial(courseId: string, materialId: string, count: number, difficulty: QuizDifficulty, key: string) {
   const body = new FormData();
   body.set("course_id", courseId);
   body.set("material_id", materialId);
   body.set("num_questions", String(count));
   body.set("difficulty", difficulty);
-  return request<GeneratedQuiz>("/api/v1/quizzes/generate", { method: "POST", body });
+  return request<GeneratedQuiz>("/api/v1/quizzes/generate", { method: "POST", body, headers: { "Idempotency-Key": key } });
+}
+
+export function setGeneratedQuizDuration(quizId: string, durationSeconds: number) {
+  return request(`/api/quizzes/${quizId}`, { method: "PATCH", body: JSON.stringify({ duration_seconds: durationSeconds }) });
 }

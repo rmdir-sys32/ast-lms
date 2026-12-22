@@ -6,7 +6,7 @@ from app.models import Course, MaterialChunk, Question, PublishState
 
 
 def normalize_evidence(value: str) -> str:
-    return re.sub(r"\s+", " ", value).strip().casefold()
+    return re.sub(r"\s+", " ", value).strip().strip(".…").strip().casefold()
 
 
 def validate_source_excerpt(chunk: MaterialChunk, excerpt: str) -> None:

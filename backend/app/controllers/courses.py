@@ -9,7 +9,7 @@ from sqlmodel import Session, select
 
 from app.auth import Principal, require_role, current_user
 from app.database import get_session
-from app.models import Answer, Attempt, Course, Enrollment, Material, MaterialChunk, Question, Quiz, Role, PublishState, UserProfile, utc_now
+from app.models import Answer, Attempt, Course, Enrollment, Material, MaterialChunk, Question, Quiz, QuizGeneration, Role, PublishState, UserProfile, utc_now
 from app.controllers.materials import bearer_token
 from app.services.material_list_cache import invalidate_material_list
 from app.services.supabase_storage import delete_objects
@@ -192,6 +192,7 @@ def delete_course(
     questions = select(Question.id).where(Question.quiz_id.in_(quizzes))
     keys = list(session.exec(select(Material.storage_key).where(Material.course_id == course_id)))
     session.exec(delete(Answer).where(Answer.attempt_id.in_(attempts) | Answer.question_id.in_(questions)))
+    session.exec(delete(QuizGeneration).where(QuizGeneration.course_id == course_id))
     session.exec(delete(Attempt).where(Attempt.quiz_id.in_(quizzes)))
     session.exec(delete(Question).where(Question.quiz_id.in_(quizzes)))
     session.exec(delete(Quiz).where(Quiz.course_id == course_id))

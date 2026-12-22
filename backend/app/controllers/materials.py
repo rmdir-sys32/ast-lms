@@ -10,7 +10,7 @@ from sqlmodel import Session, select
 
 from app.auth import Principal, current_user, require_role
 from app.database import get_session
-from app.models import Course, Material, MaterialChunk, Question, Role
+from app.models import Course, Material, MaterialChunk, Question, QuizGeneration, Role
 from app.services.course_access import can_read_course
 from app.services.course_materials import persist_course_material
 from app.services.material_documents import MAX_MATERIAL_BYTES, InvalidMaterial
@@ -153,6 +153,7 @@ def delete_material(
     course_id = material.course_id
     try:
         session.exec(delete(MaterialChunk).where(MaterialChunk.material_id == material_id))
+        session.exec(delete(QuizGeneration).where(QuizGeneration.material_id == material_id))
         session.delete(material)
         session.flush()
     except IntegrityError as exc:

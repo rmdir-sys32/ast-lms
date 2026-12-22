@@ -1,5 +1,6 @@
 import unittest
 from datetime import timedelta
+from unittest.mock import patch
 from uuid import uuid4
 
 from fastapi import HTTPException
@@ -85,6 +86,30 @@ class QuizRuleTests(unittest.TestCase):
         self.assertEqual(set(option_order), set(question_order))
         self.assertTrue(all(set(ids) == {"a", "b", "c", "d"} for ids in option_order.values()))
 
+    def test_attempt_randomization_uses_and_persists_question_and_option_permutations(self):
+        questions = [
+            Question(
+                quiz_id=uuid4(),
+                prompt=f"Question {number}",
+                options=[{"id": key, "text": key} for key in ("a", "b", "c", "d")],
+                correct_option_id="a",
+                source_chunk_id=uuid4(),
+                source_excerpt="Source.",
+            )
+            for number in range(3)
+        ]
+
+        class ReverseRandom:
+            @staticmethod
+            def shuffle(items):
+                items.reverse()
+
+        with patch("app.services.attempt_rules.secrets.SystemRandom", return_value=ReverseRandom()):
+            question_order, option_order = shuffled_order(questions)
+
+        self.assertEqual(question_order, [str(question.id) for question in reversed(questions)])
+        self.assertTrue(all(ids == ["d", "c", "b", "a"] for ids in option_order.values()))
+
     def test_submission_scores_known_answers_and_counts_omissions_wrong(self):
         questions = [
             Question(
@@ -138,6 +163,36 @@ class QuizRuleTests(unittest.TestCase):
                 [question],
                 [AnswerInput(question_id=question.id, selected_option_id="z")],
             )
+
+    def test_submission_rejects_duplicate_and_out_of_attempt_questions(self):
+        question = Question(
+            quiz_id=uuid4(),
+            prompt="Question?",
+            options=[{"id": key, "text": key} for key in ("a", "b", "c", "d")],
+            correct_option_id="a",
+            source_chunk_id=uuid4(),
+            source_excerpt="Source.",
+        )
+        attempt = Attempt(
+            student_id=uuid4(),
+            quiz_id=question.quiz_id,
+            expires_at=utc_now() + timedelta(minutes=10),
+            question_order=[str(question.id)],
+            option_order={str(question.id): ["a", "b", "c", "d"]},
+        )
+        answer = AnswerInput(question_id=question.id, selected_option_id="a")
+
+        with self.assertRaises(HTTPException) as duplicate:
+            score_submission(attempt, [question], [answer, answer])
+        self.assertEqual(duplicate.exception.status_code, 422)
+
+        with self.assertRaises(HTTPException) as outside:
+            score_submission(
+                attempt,
+                [question],
+                [AnswerInput(question_id=uuid4(), selected_option_id="a")],
+            )
+        self.assertEqual(outside.exception.status_code, 422)
 
 
 if __name__ == "__main__":

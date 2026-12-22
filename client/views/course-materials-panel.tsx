@@ -13,6 +13,7 @@ import {
   Rocket01Icon,
 } from "@hugeicons/core-free-icons";
 import type { Course } from "@/models/course-client";
+import { Button as SubmitButton } from "@/components/ui/button";
 import { IconAction as Button } from "@/components/icon-action";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogTitle } from "@/components/ui/dialog";
@@ -30,6 +31,7 @@ export function CourseMaterialsPanel({
   const {
     generateOnUpload, setGenerateOnUpload,
     questionCount, setQuestionCount,
+    durationMinutes, setDurationMinutes,
     difficulty, setDifficulty,
     uploadOpen, setUploadOpen,
     generationMaterial, openUpload, openGeneration,
@@ -71,7 +73,7 @@ export function CourseMaterialsPanel({
       <Dialog isOpen={uploadOpen} onOpenChange={(open) => { if (!busy) setUploadOpen(open); }} isDismissable={!busy} isKeyboardDismissDisabled={busy} showCloseButton={false} className="max-h-[90svh] overflow-y-auto rounded-[15px] sm:max-w-xl">
         <div className="flex items-center justify-between gap-4"><DialogTitle>{generationMaterial ? "Generate quiz" : "Add material"}</DialogTitle><Button variant="outline" isDisabled={busy} onPress={() => setUploadOpen(false)}><HugeiconsIcon icon={Cancel01Icon} />Close</Button></div>
         {generationMaterial && <p className="break-all text-sm text-[#505b70]">{generationMaterial.original_filename}</p>}
-      <form onSubmit={handleUpload} className="mt-5 grid gap-4 rounded-[15px] bg-[#f4f7ff] p-4 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+      <form onSubmit={handleUpload} className="grid gap-5 rounded-[15px] bg-[#f4f7ff] p-4">
         {!generationMaterial && <label htmlFor="material-file" className="grid gap-2 text-sm font-medium">
           Add a PDF or DOCX file
           <Input
@@ -85,33 +87,35 @@ export function CourseMaterialsPanel({
           />
 
         </label>}
-        <Button
-          type="submit"
-          isDisabled={busy}
-          aria-label={busy ? (generateOnUpload ? "Generating quiz" : "Uploading material") : (generationMaterial ? "Generate quiz" : generateOnUpload ? "Upload and generate quiz" : "Upload material")}
-          className="mt-7 h-12 w-12 bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
-        >
-          <HugeiconsIcon icon={generationMaterial ? Rocket01Icon : Upload01Icon} aria-hidden="true" />
-          {busy ? "Working..." : "Upload material"}
-        </Button>
-        <div className="grid gap-3 sm:col-span-2">
+        <div className="grid gap-4">
           {!generationMaterial && <label className="flex items-center gap-2 text-sm font-medium">
             <input type="checkbox" checked={generateOnUpload} onChange={(event) => setGenerateOnUpload(event.target.checked)} disabled={busy} />
             Generate quiz from this upload
           </label>}
           {generateOnUpload && (
-            <div className="flex flex-wrap gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <label className="grid gap-2 text-sm">Questions
-                <Input type="number" min={1} max={20} required value={questionCount} disabled={busy} onChange={(event) => setQuestionCount(event.target.valueAsNumber)} className="w-24 bg-white" />
+                <Input type="number" min={1} max={20} required value={questionCount} disabled={busy} onChange={(event) => setQuestionCount(event.currentTarget.value === "" ? "" : event.currentTarget.valueAsNumber)} className="h-11 w-full bg-white" />
+              </label>
+              <label className="grid gap-2 text-sm">Time limit (minutes)
+                <Input type="number" min={1} max={240} required value={durationMinutes} disabled={busy} onChange={(event) => setDurationMinutes(event.currentTarget.value === "" ? "" : event.currentTarget.valueAsNumber)} className="h-11 w-full bg-white" />
               </label>
               <label className="grid gap-2 text-sm">Difficulty
-                <select value={difficulty} disabled={busy} onChange={(event) => setDifficulty(event.target.value as QuizDifficulty)} className="h-10 rounded-md border border-[#d8e1f0] bg-white px-3">
+                <select value={difficulty} disabled={busy} onChange={(event) => setDifficulty(event.target.value as QuizDifficulty)} className="h-11 w-full rounded-md border border-[#d8e1f0] bg-white px-3">
                   <option value="easy">Easy</option><option value="medium">Medium</option><option value="hard">Hard</option>
                 </select>
               </label>
             </div>
           )}
         </div>
+        <SubmitButton
+          type="submit"
+          isDisabled={busy}
+          className="h-11 w-full bg-[#1a5bfa] text-white hover:bg-[#1549ce]"
+        >
+          <HugeiconsIcon icon={generateOnUpload ? Rocket01Icon : Upload01Icon} aria-hidden="true" />
+          {busy ? (generateOnUpload ? "Generating quiz..." : "Uploading...") : (generationMaterial ? "Generate quiz" : generateOnUpload ? "Upload and generate quiz" : "Upload material")}
+        </SubmitButton>
       </form>
       {busy && <p role="status" className="mt-3 text-sm">{generationMaterial ? "Generating questions from extracted text…" : generateOnUpload ? "Uploading, extracting text, and generating questions…" : "Uploading material…"}</p>}
       {!generationMaterial && <p className="mt-2 text-sm text-[#505b70]">PDF or DOCX / Up to 15 MB</p>}

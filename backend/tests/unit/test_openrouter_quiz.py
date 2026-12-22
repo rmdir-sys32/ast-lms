@@ -74,6 +74,11 @@ class OpenRouterQuizTests(unittest.IsolatedAsyncioTestCase):
             "openrouter/free",
         ])
 
+    def test_default_model_is_explicitly_free(self):
+        parsed = Settings(_env_file=None)
+
+        self.assertEqual(parsed.default_quiz_model, "nvidia/nemotron-3.5-super-vl:free")
+
     def test_client_uses_openrouter_key_and_attribution_headers(self):
         with patch.object(quiz_generator, "AsyncOpenAI") as sdk:
             quiz_generator.client_for(self.config)
@@ -105,7 +110,7 @@ class OpenRouterQuizTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result.topic, "Cell biology")
         request = fake_client.chat.completions.create.call_args.kwargs
         self.assertEqual(request["model"], "custom/model:free")
-        self.assertEqual(request["max_tokens"], 1024)
+        self.assertEqual(request["max_tokens"], 4096)
         self.assertTrue(request["response_format"]["json_schema"]["strict"])
         self.assertEqual(
             request["extra_body"],
@@ -114,6 +119,38 @@ class OpenRouterQuizTests(unittest.IsolatedAsyncioTestCase):
                 "models": ["custom/model:free", "backup/model:free", "third/model:free"],
             },
         )
+
+    async def test_nemotron_uses_bounded_reasoning_budget(self):
+        fake_client = FakeAsyncClient([completion(valid_quiz_json())])
+        with patch.object(quiz_generator, "client_for", return_value=fake_client):
+            await quiz_generator.generate_quiz(
+                self.source,
+                num_questions=1,
+                difficulty="medium",
+                config=Settings(_env_file=None, default_quiz_model="nvidia/nemotron-3.5-super-vl:free"),
+            )
+
+        request = fake_client.chat.completions.create.call_args.kwargs
+        self.assertEqual(request["max_tokens"], 8192)
+        self.assertEqual(
+            request["extra_body"]["provider"]["options"],
+            {"nvidia": {"reasoning_budget": 512}},
+        )
+
+    async def test_raw_provider_reply_is_available_before_schema_validation(self):
+        fake_client = FakeAsyncClient([completion("not valid quiz json")])
+        saved = []
+        with patch.object(quiz_generator, "client_for", return_value=fake_client):
+            with self.assertRaises(quiz_generator.QuizGenerationError):
+                await quiz_generator.generate_quiz(
+                    self.source,
+                    num_questions=1,
+                    difficulty="medium",
+                    config=self.config,
+                    on_response=saved.append,
+                )
+
+        self.assertEqual(saved[0].content, "not valid quiz json")
 
     def test_paid_default_or_fallback_is_rejected(self):
         with self.assertRaises(ValueError):
