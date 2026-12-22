@@ -40,8 +40,14 @@ export async function request<T>(path: string, init: RequestInit = {}) {
     cache: "no-store",
   });
   if (response.status === 204) return undefined as T;
-  const result = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(result.detail ?? "The course request failed.");
+  const body = await response.text();
+  let result: unknown = {};
+  try { result = body ? JSON.parse(body) as unknown : {}; } catch { result = body; }
+  if (!response.ok) {
+    const detail = result && typeof result === "object" && "detail" in result ? result.detail : result;
+    const message = typeof detail === "string" ? detail : Array.isArray(detail) ? detail.map((item) => typeof item === "object" && item && "msg" in item ? String(item.msg) : String(item)).join("; ") : "The course request failed.";
+    throw new Error(message || `The course request failed (${response.status}).`);
+  }
   return result as T;
 }
 
