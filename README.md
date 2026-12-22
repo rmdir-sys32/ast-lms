@@ -1,6 +1,6 @@
-Ã¯Â»Â¿# AST LMS
+# AST LMS
 
-AST LMS is a learning management system for instructors and students. Instructors publish courses, share joining codes, upload private materials, and generate quiz drafts with AI. Students join with a code, read course materials, take timed quizzes, and view their progress.
+FastAPI + Next.js LMS with Supabase and source-based AI quizzes.
 
 ## Local setup
 
@@ -44,11 +44,30 @@ Keep the database password and OpenRouter key in backend/.env. The browser only 
 
 ## Feature flows
 
-Instructor -> create/publish course -> Materials -> Add material dialog -> PDF/DOCX upload -> extraction -> AI draft -> review/source evidence -> approve -> publish.
+```mermaid
+flowchart TD
+  A[Instructor creates and publishes course] --> B[Add material dialog]
+  B --> C[Upload PDF or DOCX]
+  C --> D[Extract and store text]
+  D --> E[Generate a new saved draft]
+  F[Existing ready material] --> E
+  E --> G[Review answers and source excerpts]
+  G --> H[Approve questions]
+  H --> I[Publish quiz]
+```
 
-Existing material -> Generate quiz -> another saved draft; previous quizzes remain.
+Each successful generation appends a draft; previous quizzes remain.
 
-Student -> catalog -> joining key -> enroll -> course -> materials/download or quizzes -> timed attempt -> submit -> server score -> reopen saved result.
+```mermaid
+flowchart LR
+  A[Student catalog] --> B[Join with instructor key]
+  B --> C[Course page]
+  C --> D[Download materials]
+  C --> E[Start timed quiz]
+  E --> F[Submit answers]
+  F --> G[Server grading]
+  G --> H[Saved score and progress]
+```
 
 ## Working
 
@@ -68,7 +87,19 @@ Backend checks, from backend/: uv run python -m unittest discover -s tests -v.
 
 From `client/`, run `pnpm exec tsc --noEmit`, `pnpm lint`, `node scripts/check-quiz-contract.cjs`, and `pnpm build`. The contract check uses request stubs without network calls. `pnpm start` serves an existing production build; FastAPI must run separately.
 
-Frontend models/data contracts live in `client/models/`, state/actions in `client/controllers/`, rendering in `client/views/`, and thin routes in `client/app/`. Backend authorization, extraction, source validation, deadlines, and grading remain server-authoritative. See [repository guidelines](AGENTS.md) for MVC boundaries.
+## Architecture
+
+```mermaid
+flowchart LR
+  R[Next.js routes] --> V[Views]
+  V --> C[Controllers]
+  C --> M[Models and API contracts]
+  M --> A[FastAPI authorization and workflows]
+  A --> S[Supabase database and private Storage]
+  A --> O[OpenRouter generation]
+```
+
+Frontend folders: `client/app/`, `client/views/`, `client/controllers/`, `client/models/`. FastAPI owns permissions, evidence validation, deadlines, and grading. See [MVC guidelines](AGENTS.md).
 
 ## Project documentation
 
