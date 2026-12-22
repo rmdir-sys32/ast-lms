@@ -10,6 +10,8 @@ import { Input } from "@/components/ui/input";
 import { CourseMaterialsPanel } from "@/views/course-materials-panel";
 import { CourseRemovalButton } from "@/views/course-removal-button";
 import { InstructorQuizCard } from "@/views/instructor-quiz-card";
+import { Table, TableBody, TableHead, TableHeader } from "@/components/ui/table";
+import type { Quiz } from "@/models/student-client";
 
 export function InstructorCourseView({ courseId }: { courseId: string }) {
   const router = useRouter();
@@ -17,6 +19,8 @@ export function InstructorCourseView({ courseId }: { courseId: string }) {
   const members = tab === "members";
   const quizzesTab = tab === "quizzes";
   const { course, quizzes, loading, error, quizError, busy, message, saveCourse, publish, copyKey, roster, memberError, refreshQuizzes, refreshMembers, membersLoading } = useInstructorCourse(courseId);
+  const unapprovedQuizzes = quizzes.filter((quiz) => quiz.status !== "published");
+  const approvedQuizzes = quizzes.filter((quiz) => quiz.status === "published");
   if (loading) return <main className="p-6"><p role="status">Loading course…</p></main>;
   if (!course) return <main className="p-6"><Link href="/dashboard">Back to dashboard</Link><p role="alert" className="mt-4">{error}</p></main>;
 
@@ -64,14 +68,36 @@ export function InstructorCourseView({ courseId }: { courseId: string }) {
           <CourseMaterialsPanel course={course} onQuizGenerated={() => { void refreshQuizzes(); router.push(`/dashboard/courses/${courseId}?tab=quizzes`); }} />
         </div>
         <div hidden={!quizzesTab}>
-          <section className="mt-6 rounded-[15px] border border-[#d8e1f0] bg-white p-5" aria-labelledby="course-quizzes-heading">
-            <h2 id="course-quizzes-heading" className="text-lg font-semibold">Quizzes ({quizzes.length})</h2>
-            {quizError ? <p role="alert" className="mt-3 text-red-800">{quizError}</p> : quizzes.length === 0 ? <p className="mt-3 text-sm text-[#505b70]">No saved quizzes yet.</p> : (
-              <ul className="mt-3 divide-y divide-[#d8e1f0]">{quizzes.map((quiz) => <InstructorQuizCard key={quiz.id} quiz={quiz} onUpdated={refreshQuizzes} />)}</ul>
-            )}
-          </section>
+          <div className="mt-6 space-y-8">
+            {quizError && <p role="alert" className="text-red-800">{quizError}</p>}
+            {!quizError && quizzes.length === 0 && <p className="rounded-[15px] border border-[#d8e1f0] bg-white p-5 text-sm text-[#505b70]">No quizzes have been created yet.</p>}
+            <QuizTable title="Unapproved Quizzes" quizzes={unapprovedQuizzes} onUpdated={refreshQuizzes} />
+            <QuizTable title="Approved Quizzes" quizzes={approvedQuizzes} onUpdated={refreshQuizzes} />
+          </div>
         </div>
       </div>
     </main>
+  );
+}
+
+function QuizTable({ title, quizzes, onUpdated }: { title: string; quizzes: Quiz[]; onUpdated: () => Promise<void> }) {
+  return (
+    <section className="rounded-[15px] border border-[#d8e1f0] bg-white p-5" aria-label={title}>
+      <div className="mb-4 flex items-baseline justify-between gap-3">
+        <h2 className="text-lg font-semibold">{title}</h2>
+        <span className="text-sm text-[#505b70]">{quizzes.length}</span>
+      </div>
+      {quizzes.length === 0 ? <p className="py-3 text-sm text-[#505b70]">No quizzes in this section.</p> : (
+        <Table aria-label={title}>
+          <TableHeader>
+            <TableHead isRowHeader>Quiz</TableHead>
+            <TableHead>Time limit</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
+          </TableHeader>
+          <TableBody>{quizzes.map((quiz) => <InstructorQuizCard key={quiz.id} quiz={quiz} onUpdated={onUpdated} />)}</TableBody>
+        </Table>
+      )}
+    </section>
   );
 }

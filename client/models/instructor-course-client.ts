@@ -29,3 +29,7 @@ export function setQuestionApproval(questionId: string, approved: boolean) {
 export function publishQuiz(quizId: string) {
   return request<import("@/models/student-client").Quiz>(`/api/quizzes/${quizId}/publish`, { method: "PATCH" });
 }
+
+export function deleteQuiz(quizId: string) {
+  return request<void>(`/api/quizzes/${quizId}`, { method: "DELETE" });
+}
