@@ -4,9 +4,9 @@ FastAPI + Next.js LMS with Supabase and source-based AI quizzes.
 # VIDEO : 
 
 
-[Video Link](.google.com/file/d/16UUnzA8uxhgqMKu19qOKG6EnmckOJFGs/view?usp=sharing)
+[Video Link](https://youtu.be/1Su0InVUPN4)
 or : 
-https://drive.google.com/file/d/16UUnzA8uxhgqMKu19qOKG6EnmckOJFGs/view?usp=sharing
+https://youtu.be/1Su0InVUPN4
 
 ## Local setup
 
